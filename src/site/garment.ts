@@ -1,7 +1,9 @@
 // One garment: its photo, where it is, and every detail, changed by a press.
 import { put } from "../core/match.ts";
+import { paint } from "../core/color.ts";
 import { COLOR_KEYS, COLORS, CUTS, PATTERNS, STATES, STYLES, SUBTYPES, TYPES, type Color, type Garment, type Outfit, type Style } from "../core/words.ts";
 import { api, ApiError } from "./api.ts";
+import { adder, counted, exact, MOST, ownName, picker, swatches, watchPicker } from "./colors.ts";
 import { img } from "./look.ts";
 import { ago, by, guest, inLine, keep, S, type Item } from "./state.ts";
 import { $, attempt, calm, closeSheet, esc, ic, maybe, on, q, qa, redrawn, sheet, toast } from "./ui.ts";
@@ -10,7 +12,7 @@ let id = "", openField = "", compare = false, back: (() => void) | null = null, 
 const g = () => by(id)!;
 
 const pips = (n: number) => `<span class="pips" role="img" aria-label="${n} מתוך 5">${[1, 2, 3, 4, 5].map((i) => `<i class="${i <= n ? "on" : ""}"></i>`).join("")}</span>`;
-const chips = (field: string, now: unknown, all: [string, string][], color = false) => `<div class="wrap">${all.map(([v, name]) => `<button class="chip" data-a="set" data-f="${field}" data-v="${v}" aria-pressed="${Array.isArray(now) ? now.includes(v) : String(now) === v}">${color ? `<i style="--c:${COLORS[v as Color][1]}"></i>` : ""}${esc(name)}</button>`).join("")}</div>`;
+const chips = (field: string, now: unknown, all: [string, string][], color = false) => `<div class="wrap">${all.map(([v, name]) => `<button class="chip" data-a="set" data-f="${field}" data-v="${v}" aria-pressed="${Array.isArray(now) ? now.includes(v) : String(now) === v}">${color ? `<i style="--c:${paint(v as Color)}"></i>` : ""}${esc(name)}</button>`).join("")}${color ? `<label class="chip own"><i></i>מותאם${picker("garment", now as Color[])}</label>` : ""}</div>${color ? adder("garment", now as Color[]) + counted(now as Color[]) : ""}`;
 const five: [string, string][] = [1, 2, 3, 4, 5].map((n) => [String(n), String(n)]);
 const text = (field: "name" | "note", v: string, label: string, max: number, hint = "") => `<input type="text" data-in="${field}" value="${esc(v)}" aria-label="${label}" maxlength="${max}" placeholder="${hint}">`;
 /** Each detail: its key, its name, how it reads, and how it is changed. */
@@ -20,7 +22,7 @@ function details(x: Item): [string, string, string, string][] {
     ["name", "שם", esc(x.name), text("name", x.name, "שם", 60)],
     ["type", "סוג", esc(TYPES[x.type]), chips("type", x.type, Object.entries(TYPES))],
     ["subtype", "איזה", esc(SUBTYPES[x.type][x.subtype] ?? "") || none, chips("subtype", x.subtype, Object.entries(SUBTYPES[x.type]))],
-    ["colors", "צבעים", `<span class="sws">${x.colors.map((c) => `<i style="--c:${COLORS[c][1]}"><span class="sr">${COLORS[c][0]}</span></i>`).join("")}</span>`, chips("colors", x.colors, COLOR_KEYS.map((c) => [c, COLORS[c][0]]), true)],
+    ["colors", "צבעים", swatches(x.colors), chips("colors", x.colors, [...COLOR_KEYS.map((c): [string, string] => [c, COLORS[c][0]]), ...exact(x.colors).map((c): [string, string] => [c, ownName(c)])], true)],
     ["pattern", "דוגמה", PATTERNS[x.pattern], chips("pattern", x.pattern, Object.entries(PATTERNS))],
     ["warmth", "חום", pips(x.warmth), chips("warmth", x.warmth, five)],
     ["dressiness", "אלגנטיות", pips(x.dressiness), chips("dressiness", x.dressiness, five)],
@@ -97,7 +99,7 @@ function press(field: string, v: string) {
   if (field === "colors" || field === "styles") {
     const now = x[field] as string[], next = now.includes(v) ? now.filter((y) => y !== v) : [...now, v];
     if (field === "colors" && !next.length) return toast("צריך להשאיר צבע אחד לפחות");
-    if (field === "colors" && next.length > 4) return toast("עד ארבעה צבעים");
+    if (field === "colors" && next.length > MOST) return toast("עד ארבעה צבעים");
     return change(field === "colors" ? { colors: next as Color[] } : { styles: next as Style[] });
   }
   if (field === "warmth" || field === "dressiness") return change({ [field]: Number(v) });
@@ -134,6 +136,7 @@ export function watchGarment(o: { changed: () => void; showChoice: (o: Outfit, g
       toast(`${x.name}: נמחק מהארון`);
     },
   });
+  watchPicker($("in"), "garment", (c) => { if (by(id) && !g().colors.includes(c)) press("colors", c); });
   $("in").addEventListener("change", (e) => {
     const t = e.target as HTMLInputElement, f = t.dataset.in as "name" | "note" | undefined;
     if (!f || !by(id)) return;

@@ -7,7 +7,7 @@ import { garmentSheet, watchGarment } from "./garment.ts";
 import { applyTheme, drawSettings, settingsScreen, watchSettings } from "./settings.ts";
 import { guest, isOld, load, S, type Tab } from "./state.ts";
 import { aboutSet, choose, drawStage, historySheet, lateWeather, todayScreen, watchToday } from "./today.ts";
-import { $, calm, closeSheet, esc, ic, isOpen, on, q, redrawn, watchUi, type Icon } from "./ui.ts";
+import { $, calm, closeSheet, esc, ic, isOpen, maybe, on, q, redrawn, watchUi, type Icon } from "./ui.ts";
 
 const PATHS: Record<Tab, string> = { today: "/", closet: "/closet", add: "/add", settings: "/settings" };
 const SCREENS: Record<Tab, { html(): string; draw(): unknown }> = { today: { html: todayScreen, draw: () => drawStage() }, closet: { html: closetScreen, draw: drawList }, add: { html: addScreen, draw: drawAdd }, settings: { html: settingsScreen, draw: drawSettings } };
@@ -27,10 +27,14 @@ function go(tab: Tab, o: { push?: boolean } = {}) {
   document.title = `${NAMES[tab]} · D-Aron`;
   if (o.push) $("v").focus({ preventScroll: true });
 }
+/** The server was updated since this page was opened, so the page is an old one. Not while something is being filled: then the next time. */
+let version = "";
+const wasUpdated = () => { version ||= S.me!.version; return version !== S.me!.version && S.tab !== "add" && !isOpen(); };
 /** Reads everything again and draws the same screen. */
 async function refresh() {
   if (isDoor()) return void location.reload();
   await load();
+  if (wasUpdated()) return void location.reload();
   void lateWeather();
   if (S.tab !== "add" || !isWorking()) go(S.tab); // a photo that is being cleaned stays where it is
 }
@@ -40,6 +44,7 @@ async function back() {
   const y = scrollY, tab = S.tab;
   try { await load(); } catch { return; }
   if (tab !== S.tab || isOpen()) return;
+  if (wasUpdated()) return void location.reload();
   go(tab); scrollTo(0, y);
   void lateWeather();
 }
@@ -53,6 +58,7 @@ async function open() {
     $("v").innerHTML = `<div class="door"><h1>D-Aron</h1><p class="card" role="alert">${esc((e as Error).message)}</p><button class="go" data-a="again">לנסות שוב</button>${e instanceof ApiError && e.status === 403 ? '<button class="txt" data-a="sign-out">יציאה מהחשבון</button>' : ""}</div>`;
     return;
   }
+  wasUpdated();
   q("nav")!.hidden = false;
   go(tabHere());
   void lateWeather();
@@ -80,7 +86,7 @@ watchGarment({
   from: { set: aboutSet, history: historySheet },
 });
 on({
-  tab: (_b, d) => { closeSheet(); const t = d.v as Tab; if (t === S.tab) scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); else go(t, { push: true }); },
+  tab: (_b, d) => { closeSheet(); const t = d.v as Tab; if (t === S.tab) scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); else go(t, { push: true }); if (d.to) maybe(d.to)?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }); },
   again: () => void open(),
 });
 document.addEventListener("visibilitychange", () => void back());

@@ -78,9 +78,9 @@ export function agent(base: string, key: string) {
     use: async (name: string, args: unknown = {}) => { const r = await raw(name, args), text = r?.content?.[0]?.text as string; return r?.isError ? { error: text } : JSON.parse(text); } };
 }
 
-export async function server(o: { config?: Partial<Config>; cleaner?: Cleaner; cleanerLimits?: Partial<CutoutLimits>; weather?: Weather | null; dataDir?: string; today?: () => string } = {}) {
+export async function server(o: { config?: Partial<Config>; cleaner?: Cleaner; cleanerLimits?: Partial<CutoutLimits>; weather?: Weather | null; /** Instead of `weather`: a forecast that takes its time. */ slow?: () => Promise<Weather | null>; dataDir?: string; today?: () => string } = {}) {
   const dataDir = o.dataDir ?? mkdtempSync(join(tmpdir(), "daron-test-"));
-  const s = await startServer({ ...loadConfig({ DATA_DIR: dataDir }), ...o.config }, { programs, version: "0.0.0", cleaner: o.cleaner ?? fakeCleaner, cleanerLimits: o.cleanerLimits, weather: fakeWeather(o.weather === undefined ? forecast(16, 21) : o.weather), today: o.today ?? (() => TODAY) });
+  const s = await startServer({ ...loadConfig({ DATA_DIR: dataDir }), ...o.config }, { programs, version: "0.0.0", cleaner: o.cleaner ?? fakeCleaner, cleanerLimits: o.cleanerLimits, weather: { ...fakeWeather(o.weather === undefined ? forecast(16, 21) : o.weather), ...(o.slow ? { today: o.slow } : {}) }, today: o.today ?? (() => TODAY) });
   const http = await new Promise<import("node:http").Server>((ok) => { const h = s.app.listen(0, "127.0.0.1", () => ok(h as never)) as never; });
   const base = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
   let open = true;

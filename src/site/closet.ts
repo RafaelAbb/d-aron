@@ -1,5 +1,6 @@
 // The whole closet: a rail that turns under the finger, or a grid, with filters.
-import { COLOR_KEYS, COLORS, STATES, STYLES, SUBTYPES, TYPES, type Color } from "../core/words.ts";
+import { colorName, families } from "../core/color.ts";
+import { COLOR_KEYS, COLORS, STATES, STYLES, SUBTYPES, TYPES, type NamedColor } from "../core/words.ts";
 import { HOOK, middle, pic, slideTo } from "./look.ts";
 import { ago, guest, S, type Item } from "./state.ts";
 import { $, esc, ic, isOpen, maybe, on, qa, sheet } from "./ui.ts";
@@ -10,9 +11,9 @@ const inCat = (g: Item) => S.cat === "all" || g.type === S.cat || (S.cat === "ac
 /** A word without what changes in Hebrew between "לבן", "לבנה" and "לבנות", so that each finds the others. */
 const stem = (w: string) => { const x = w.toLowerCase().replace(/[ךםןףץ]/g, (c) => "כמנפצ"["ךםןףץ".indexOf(c)]!); return x.length > 3 ? x.replace(/(ימ|ות|ה|ת)$/, "") : x; };
 const words = (s: string) => s.replace(/[׳’‘`]/g, "'").split(/[\s,]+/).filter(Boolean).map(stem);
-const said = (g: Item) => words(`${g.name} ${g.type !== "bottom" ? TYPES[g.type] : g.subtype === "skirt" ? "" : g.subtype ? "מכנסיים" : TYPES.bottom} ${SUBTYPES[g.type][g.subtype] ?? ""} ${g.colors.map((c) => COLORS[c][0]).join(" ")} ${g.styles.map((x) => STYLES[x]).join(" ")} ${g.note}`);
+const said = (g: Item) => words(`${g.name} ${g.type !== "bottom" ? TYPES[g.type] : g.subtype === "skirt" ? "" : g.subtype ? "מכנסיים" : TYPES.bottom} ${SUBTYPES[g.type][g.subtype] ?? ""} ${g.colors.map(colorName).join(" ")} ${g.styles.map((x) => STYLES[x]).join(" ")} ${g.note}`);
 const found = (g: Item, text: string) => { const has = said(g); return words(text).every((w) => has.some((x) => x.startsWith(w))); };
-const shown = () => S.c.garments.filter((g) => inCat(g) && (F.state ? g.state === F.state : g.state !== "out") && (!F.colors.length || g.colors.some((c) => F.colors.includes(c))) && found(g, F.text));
+const shown = () => S.c.garments.filter((g) => inCat(g) && (F.state ? g.state === F.state : g.state !== "out") && (!F.colors.length || families(g.colors).some((c) => F.colors.includes(c))) && found(g, F.text));
 const filters = () => F.colors.length + (F.state ? 1 : 0) + (F.text.trim() ? 1 : 0);
 const count = (n: number) => (n === 1 ? "בגד אחד" : `${n} בגדים`);
 const tag = (g: Item) => (g.state === "in" ? "" : `<span class="tag">${ic(g.state === "wash" ? "wash" : g.state === "waiting" ? "clock" : "x")}${STATES[g.state]}</span>`);
@@ -62,7 +63,7 @@ function turn(rk: HTMLElement, a: Item[]) {
 
 const filterFoot = () => { const b = maybe("fgo"); if (b) b.textContent = `להציג ${count(shown().length)}`; };
 function filterSheet() {
-  const colors = COLOR_KEYS.filter((c) => S.c.garments.some((g) => g.colors.includes(c)));
+  const colors = COLOR_KEYS.filter((c) => S.c.garments.some((g) => families(g.colors).includes(c)));
   sheet("סינון", `<label>חיפוש<input type="text" id="ft" value="${esc(F.text)}" placeholder="למשל: חולצה לבנה" autocomplete="off"></label><h3>צבע</h3><div class="wrap">${colors.map((c) => `<button class="chip" data-a="f-color" data-v="${c}" aria-pressed="${F.colors.includes(c)}"><i style="--c:${COLORS[c][1]}"></i>${COLORS[c][0]}</button>`).join("")}</div>
   ${guest() ? "" : `<h3>מצב</h3><div class="wrap">${Object.entries(STATES).map(([k, n]) => `<button class="chip" data-a="f-state" data-v="${k}" aria-pressed="${F.state === k}">${n}</button>`).join("")}</div>`}<div class="two gap"><button class="ghost" data-a="clear-filter">לנקות</button><button class="go" data-a="shut" id="fgo"></button></div>`);
   filterFoot();
@@ -74,7 +75,7 @@ export function watchCloset(openGarment: (id: string) => void) {
     cat: (b, d) => { S.cat = d.v!; for (const x of qa('[data-a="cat"]')) x.setAttribute("aria-pressed", String(x === b)); drawList(); },
     hang: (b, d) => { if (d.id === S.onRail) return openGarment(d.id!); const rk = $("rk"); slideTo(rk, [...rk.children].indexOf(b)); },
     filter: filterSheet,
-    "f-color": (b, d) => { const c = d.v as Color; F.colors = F.colors.includes(c) ? F.colors.filter((x) => x !== c) : [...F.colors, c]; b.setAttribute("aria-pressed", String(F.colors.includes(c))); filterFoot(); drawList(); },
+    "f-color": (b, d) => { const c = d.v as NamedColor; F.colors = F.colors.includes(c) ? F.colors.filter((x) => x !== c) : [...F.colors, c]; b.setAttribute("aria-pressed", String(F.colors.includes(c))); filterFoot(); drawList(); },
     "f-state": (_b, d) => { F.state = F.state === d.v ? "" : d.v!; for (const x of qa('[data-a="f-state"]')) x.setAttribute("aria-pressed", String(x.dataset.v === F.state)); filterFoot(); drawList(); },
     "clear-filter": () => { Object.assign(F, { colors: [], state: "", text: "" }); drawList(); if (isOpen()) filterSheet(); },
   });

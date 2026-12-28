@@ -19,8 +19,10 @@ export const COLORS = {
   lightblue: ["תכלת", "#a9cbe2"], blue: ["כחול", "#2f55d4"], turquoise: ["טורקיז", "#2fa7a5"], green: ["ירוק", "#1f4a3f"], yellow: ["צהוב", "#e2b23c"], orange: ["כתום", "#d9722e"], red: ["אדום", "#c02a45"], burgundy: ["בורדו", "#6d1a2c"],
   pink: ["ורוד", "#b0686f"], purple: ["סגול", "#7a5aa8"], gold: ["זהב", "#b8954a"], silver: ["כסף", "#b9bdc6"],
 } as const;
-export type Color = keyof typeof COLORS;
-export const COLOR_KEYS = Object.keys(COLORS) as Color[];
+export type NamedColor = keyof typeof COLORS;
+/** A colour with a name, or an exact one as #rrggbb (see color.ts). */
+export type Color = NamedColor | `#${string}`;
+export const COLOR_KEYS = Object.keys(COLORS) as NamedColor[];
 
 export const PATTERNS = { plain: "חלק", stripes: "פסים", floral: "פרחים", checks: "משבצות", other: "אחרת" } as const;
 export type Pattern = keyof typeof PATTERNS;
@@ -45,16 +47,12 @@ export const sameOutfit = (a: Outfit, b: Outfit) => SLOTS.every((s) => (a[s] ?? 
 export type Gaps = Record<Type, number>;
 export const START_GAPS: Gaps = { top: 7, bottom: 0, dress: 7, outer: 0, shoes: 0, hat: 0, bag: 0 };
 
-export interface Weather { city: string; country: string; date: string; hours: { hour: number; temp: number; rain: number }[]; min: number; max: number; /** The highest chance of rain in those hours, in percent. */ rain: number }
+export interface Weather { city: string; country: string; date: string; hours: { hour: number; temp: number; rain: number; /** How much of the sky is covered, in percent, when the forecast says. */ cloud?: number }[]; min: number; max: number; /** The highest chance of rain in those hours, in percent. */ rain: number }
 /** What the matching needs to know about a day. */
 export type Day = Pick<Weather, "min" | "max" | "rain">;
 /** What a person can say when there is no forecast. */
 export const FEELS = { cold: { min: 7, max: 13, rain: 0 }, mild: { min: 16, max: 22, rain: 0 }, hot: { min: 25, max: 32, rain: 0 } } as const satisfies Record<string, Day>;
 export type Feel = keyof typeof FEELS;
-
-/** A name made of what is known, for a garment nobody named. */
-export const autoName = (g: { type: Type; subtype?: string; colors: Color[] }): string =>
-  `${(g.subtype && SUBTYPES[g.type][g.subtype]) || (g.type === "bottom" ? "חלק תחתון" : TYPES[g.type])}${g.colors.length ? `, ${g.colors.map((c) => COLORS[c][0]).join(" ו")}` : ""}`;
 
 /** Whole days between two dates written YYYY-MM-DD. */
 export const daysBetween = (from: string, to: string): number => Math.round((Date.parse(to) - Date.parse(from)) / 86_400_000);

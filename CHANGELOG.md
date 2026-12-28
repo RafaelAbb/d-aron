@@ -2,7 +2,19 @@
 
 What changed for whoever uses it, the newest first. Versions follow [semantic versioning](https://semver.org).
 
-## 0.1.0, not released yet
+## 0.2.0, 2026-12-28
+
+- An exact colour for a garment, from the phone's colour picker, also with an agent (`#rrggbb`). It is shown as it is, and
+  counts as the named colour it is closest to, so matching and filters work as before.
+- "Today" can draw a set by chance out of all that pass the checks. It says that it was a draw, and the set from before is
+  one press away. For agents: `draw_set`, which writes nothing.
+- A picture of the chosen set, with what each garment is and the day's weather. The server draws it when it is asked for,
+  always in the same way, and does not keep it. For agents with the pictures permission: `get_choice_picture`, or the same
+  picture as a file from `/api/v1/choice/picture`.
+- A page that stayed open while the server was updated loads itself again when they come back to it.
+- No change in the database.
+
+## 0.1.0, 2026-12-28
 
 The first version.
 

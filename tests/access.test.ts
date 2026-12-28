@@ -141,7 +141,7 @@ describe("an agent", () => {
   beforeAll(async () => { s = await closet(); });
   it("starts by reading text only, for 90 days, and gets editing and photos one by one", async () => {
     const a = await s.key(), row = async () => (await s.owner.ok("GET", "/closet/people")).agents.find((k: { id: string }) => k.id === a.id);
-    expect((await a.tools()).sort()).toEqual(["get_choice", "get_history", "get_preferences", "list_garments", "match_sets"]);
+    expect((await a.tools()).sort()).toEqual(["draw_set", "get_choice", "get_history", "get_preferences", "list_garments", "match_sets"]);
     expect(Math.round((Date.parse((await row()).expiresAt) - Date.now()) / 86_400_000)).toBe(90);
     await s.owner.ok("PATCH", `/closet/agents/${a.id}`, { edit: false, photos: true });
     expect(await a.tools()).toContain("get_set_photos");

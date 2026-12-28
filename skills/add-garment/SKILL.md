@@ -11,7 +11,7 @@ With the D-Aron server, the tools are `add_garment`, `upload_link`, `update_garm
 
 1. **One garment in a photo.** Several garments: one call for each, and a photo of each alone gives a better cut. A person in the photo: don't add it, and ask for a photo of the garment alone, on a hanger or a plain surface. A mirror picture counts as a person.
 2. **Fill in what you can see, and what they said.** Their words beat what you see.
-   - `type`, `subtype`, `colors`: the main colour first, up to four, and only colours that take up a real part of it. In doubt between navy and black, look at the lightest part.
+   - `type`, `subtype`, `colors`: the main colour first, up to four, and only colours that take up a real part of it. In doubt between navy and black, look at the lightest part. Use a name when one fits. An exact `#rrggbb` is for a shade that no name says, or when they gave one: it is shown as it is and matched as the closest name.
    - `warmth`, 1 (a hot day) to 5 (the coldest day), from the fabric, sleeves and thickness.
    - `dressiness`, 1 (home, sport) to 5 (a formal event).
    - `pattern` and `styles`: only styles you would defend. Two are usually enough. A garment with none goes with every style.

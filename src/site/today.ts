@@ -1,7 +1,9 @@
 // The first screen: the one set that is chosen now. Pressing a garment changes only it; "I wore this" keeps the day.
-import { colorRelation, isHot, isRainy, isWhole, match, needsLayer, put, setOk, whyNot, whySet, type Tag } from "../core/match.ts";
-import { COLORS, FEELS, sameOutfit, SLOTS, type Feel, type Outfit, type Type } from "../core/words.ts";
+import { colorRelation, draw, garmentsOf, isHot, isRainy, isWhole, match, needsLayer, put, setOk, stops, whyNot, whySet, type Tag } from "../core/match.ts";
+import { paint } from "../core/color.ts";
+import { FEELS, sameOutfit, SLOTS, type Feel, type Outfit, type Type } from "../core/words.ts";
 import { api } from "./api.ts";
+import { swatches } from "./colors.ts";
 import { look, pic, swing } from "./look.ts";
 import { ago, by, day, guest, inLine, isOld, load, rules, S, tags, typeName, wearing, type Item } from "./state.ts";
 import { $, attempt, calm, closeSheet, esc, ic, maybe, on, q, redrawn, sheet, toast } from "./ui.ts";
@@ -15,22 +17,23 @@ const pill = () => { const w = S.c.weather; return w ? `${ic("pin")}<span>${esc(
 export function todayScreen(): string {
   const head = `<header class="top"><div><p class="mut sm">${new Date(`${S.c.today}T12:00:00`).toLocaleDateString("he-IL", { weekday: "long", day: "numeric", month: "long" })}</p><h1>${guest() ? `הארון של ${esc(S.c.owner)}` : hello()}</h1></div><button class="round" data-a="tab" data-v="settings" aria-label="הגדרות">${ic("gear")}</button></header>`;
   if (!guest() && !S.c.garments.some((g) => g.state !== "waiting")) return `<div class="pad">${head}<section class="card start"><h2>הארון עוד ריק</h2><p class="mut">מתחילים מכמה בגדים שלובשים הרבה: חולצה, מכנסיים ונעליים כבר עושים סט.</p><button class="go wide" data-a="tab" data-v="add">${ic("plus")}לצלם בגד ראשון</button></section></div>`;
-  return `<div class="pad">${head}${guest() ? "" : `<div class="pills"><button class="pill" data-a="weather" id="wx">${pill()}</button></div>`}</div><section id="stage" aria-label="הסט שנבחר"></section>`;
+  return `<div class="pad">${head}${guest() ? "" : `<div class="pills"><button class="pill" data-a="weather" id="wx">${pill()}</button><button class="pill" data-a="draw" data-v="first" id="dr">${ic("dice")}<span>להגריל סט</span></button></div>`}</div><section id="stage" aria-label="הסט שנבחר"></section>${guest() ? "" : `<div class="pad" id="dn" role="status"></div>`}`;
 }
 export function drawStage(o: { calmly?: boolean } = {}) {
   const st = maybe("stage");
   if (!st) return;
   const empty = !wearing(S.c.choice).length, none = !guest() && empty && !S.c.garments.some((g) => g.state === "in");
   st.innerHTML = `<div class="stage"><div class="rail"></div><div class="slide${o.calmly ? "" : " in"}" id="sl">${guest() && empty ? '<div class="nofit"><h2>עוד לא נבחר סט</h2></div>' : none ? '<div class="nofit"><h2>אין עכשיו בגדים בארון</h2><p class="mut">הם בכביסה, או מחכים לאישור.</p><button class="ghost" data-a="tab" data-v="closet">לארון</button></div>' : look(S.c.choice, !guest())}</div></div>
-  <div class="pad">${guest() ? "" : `<p class="fit">${none ? "" : empty ? "לחיצה על פלוס בוחרת בגד" : "לחיצה על בגד מחליפה רק אותו"}</p><div class="acts"><button class="round" data-a="about-set" aria-label="הסט של היום">${ic("info")}</button><button class="go" id="wear" data-a="wear"></button><button class="round" data-a="history" aria-label="מה נלבש לאחרונה">${ic("clock")}</button></div>`}</div>`;
+  <div class="pad">${guest() ? "" : `<p class="fit" id="ft">${none ? "" : empty ? "לחיצה על פלוס בוחרת בגד" : "לחיצה על בגד מחליפה רק אותו"}</p><div class="acts"><button class="round" data-a="about-set" aria-label="הסט של היום">${ic("info")}</button><button class="go" id="wear" data-a="wear"></button><button class="round" data-a="history" aria-label="מה נלבש לאחרונה">${ic("clock")}</button></div>`}</div>`;
   swing(q(".stage", st)!);
-  drawWear();
+  drawWear(); tellDraw();
 }
 function drawWear() {
   const b = maybe("wear") as HTMLButtonElement | null;
   if (!b) return;
   const done = wornToday(), ok = isWhole(S.c.choice);
-  b.disabled = !ok; b.classList.toggle("done", done); b.setAttribute("aria-pressed", String(done));
+  b.disabled = !ok || turning; // clothes that only pass by are not what they wear
+  b.classList.toggle("done", done); b.setAttribute("aria-pressed", String(done));
   b.innerHTML = done ? `${ic("check")}נשמר בהיסטוריה` : ok ? "לבשתי את זה" : "הסט עוד לא שלם";
 }
 
@@ -38,13 +41,14 @@ function drawWear() {
 const choices = inLine<Outfit>((now) => { if (!sameOutfit(now, S.c.choice)) { S.c.choice = now; drawStage({ calmly: true }); } });
 /** Ends when the last change of the set was answered. */
 let taken: Promise<unknown> = Promise.resolve();
-/** Shows a new choice at once and sends only what changed in it, so what an agent or another phone changed beside it stays. */
-export function choose(next: Outfit, fresh?: Type) {
+/** Shows a new choice at once and sends only what changed in it, so what an agent or another phone changed beside it stays. `whole`: a set that belongs together, sent as it is. */
+export function choose(next: Outfit, fresh?: Type, whole = false) {
   const before = S.c.choice, set = Object.fromEntries(SLOTS.filter((s) => before[s] !== next[s]).map((s) => [s, next[s] ?? null]));
   S.c.choice = next;
   const sl = maybe("sl");
   if (sl) redrawn(() => { sl.classList.remove("in"); sl.innerHTML = look(next, true); if (fresh) q(`.g[data-s="${fresh}"]`, sl)?.classList.add("fresh"); drawWear(); });
-  taken = choices.send(before, () => api<Outfit>("PATCH", "/choice", set));
+  tellDraw();
+  taken = choices.send(before, () => (whole ? api<Outfit>("PUT", "/choice", next) : api<Outfit>("PATCH", "/choice", set)));
 }
 /** First only what fits the rest of the set, the weather and the days without a repeat; the others wait behind a button, each with its reason. */
 function swapSheet(t: Type) {
@@ -56,6 +60,64 @@ function swapSheet(t: Type) {
   sheet(cur ? `במקום ${cur.name}` : `להוסיף: ${typeName(t)}`, `<p class="note">${fit.length ? "התגיות מראות לפי מה הבגד מתאים לשאר הסט." : a.length ? "אין היום בגד מהסוג הזה שמתאים. אפשר לראות את כולם, עם תגית על מה שלא מתאים." : "אין עוד בגד מהסוג הזה בארון."}</p>
   ${fit.length || without ? `<div class="tray">${fit.map(tile).join("")}${without}</div>` : ""}${instead.length ? `<h3>${other === "dress" ? "או שמלה במקום" : "או חולצה ומכנסיים"}</h3><div class="tray">${instead.map(tile).join("")}</div>` : ""}
   ${rest.length ? `<button class="ghost wide" data-a="show-all" id="allb">להראות הכול, עוד ${rest.length}</button><div id="rest" hidden><h3>פחות מתאים היום</h3><div class="tray">${rest.map(tile).join("")}</div></div>` : ""}`);
+}
+
+// ----- a set by chance -----
+/** The set that was drawn, and what was chosen before the first draw. It is told as a draw until the choice is another one. */
+let drawn: { set: Outfit; before: Outfit; from: string; weather: boolean } | null = null;
+const drawnCard = () => {
+  if (!drawn || !sameOutfit(drawn.set, S.c.choice)) return "";
+  return `<section class="card drawn"><h2>${ic("dice")}הסט הזה הוגרל</h2><p>הוא יצא במקרה ${drawn.from}${drawn.weather ? "" : ", בלי לבדוק מזג אוויר"}. אף אחד לא שקל אם הוא יפה או מתאים ליום שלך.</p><p class="mut">אג'נט מחובר יכול לבחור איתך בשיחה, לפי האירוע וההוראות שלך.${drawn.before.hat || drawn.before.bag ? " כובע ותיק לא נכנסים להגרלה." : ""}</p>
+  <div class="two"><button class="ghost" data-a="undraw">להחזיר את הקודם</button><button class="go" data-a="draw" data-v="again">להגריל שוב</button></div><button class="txt" data-a="tab" data-v="settings" data-to="c-agents">לחבר אג'נט</button></section>`;
+};
+/** Says that the set was drawn, or takes that away. Not written again when nothing changed, so it is heard once. */
+function tellDraw() {
+  const dn = maybe("dn"), now = drawnCard(); if (dn && dn.dataset.now !== now) redrawn(() => { dn.dataset.now = now; dn.innerHTML = now; });
+  const ft = maybe("ft"); if (ft && now) ft.textContent = "הסט הוגרל, בלי שיקול של אג'נט"; // the card may be under the edge of the screen
+}
+/** The set as the server has it now: an agent may have changed it since this page was read. */
+async function latest() { await choices.settled(); await load(); const p = maybe("wx"); if (p) p.innerHTML = pill(); }
+let turning = false;
+const inTheWash = () => { const all = S.c.garments.map((g) => (g.state === "wash" ? { ...g, state: "in" as const } : g)); return stops(all, rules())[0] !== "missing"; };
+async function drawSet() {
+  if (turning || guest()) return;
+  turning = true; drawWear();
+  try {
+    if (await attempt(async () => { await latest(); return true; }) === undefined || !maybe("sl")) return;
+    const r = rules(), hit = draw(S.c.garments, r, S.c.choice);
+    if (!hit) {
+      drawStage({ calmly: true });
+      const no = stops(S.c.garments, r), few = no[0] === "missing", wash = few && inTheWash();
+      return sheet("אין סט להגריל", `<p>${wash ? "חלק מהבגדים שצריך לסט שלם נמצאים עכשיו בכביסה." : few ? "להגרלה צריך בארון לפחות חולצה עם מכנסיים או חצאית, או שמלה, וגם נעליים." : "אין עכשיו סט שלם שעובר את כל הבדיקות."}</p>${no.length && !few ? `<p class="mut">זה מה שעוצר:</p>${tags([], no)}` : ""}<button class="go wide" data-a="${few ? "tab" : "shut"}" data-v="${wash ? "closet" : "add"}">${wash ? "לארון" : few ? `${ic("plus")}להוסיף בגד` : "לבחור ביד"}</button>`);
+    }
+    const set = (x: { type: Type; id: string }[]) => Object.fromEntries(x.map((g) => [g.type, g.id])) as Outfit;
+    const outfit = set(hit.set), was = S.c.choice, before = drawn && sameOutfit(drawn.set, was) ? drawn.before : { ...was };
+    // A few others pass by quickly on the way to the one that was drawn.
+    if (!calm()) for (const ms of [70, 80, 100, 130, 170]) {
+      const sl = maybe("sl");
+      if (!sl) return; // they went to another screen
+      sl.classList.remove("in"); sl.innerHTML = look(set(hit.pool[Math.floor(Math.random() * hit.pool.length)]!), false);
+      await new Promise((ok) => setTimeout(ok, ms));
+    }
+    if (!maybe("sl")) return;
+    if (!sameOutfit(S.c.choice, was)) return drawStage({ calmly: true }); // the page was read again meanwhile, and the set is another one
+    drawn = { set: outfit, before, from: hit.of === 1 ? "כי הוא היחיד שעובר את הבדיקות" : `מתוך ${hit.atLeast ? "יותר מ־" : ""}${hit.of.toLocaleString("he-IL")} סטים שעוברים את הבדיקות`, weather: !!r.day };
+    choose(outfit, undefined, true);
+    drawStage();
+  } finally { turning = false; drawWear(); }
+}
+/** Back to the set from before the draws, unless someone chose another one meanwhile. */
+async function undraw() {
+  if (!drawn || turning) return;
+  turning = true; drawWear();
+  try {
+    const d = drawn;
+    if (await attempt(async () => { await latest(); return true; }) === undefined) return;
+    drawn = null;
+    if (sameOutfit(d.set, S.c.choice)) { choose(d.before, undefined, true); if (!(await taken)) drawn = d; } // not written: the way back stays
+    drawStage({ calmly: true });
+    if (!drawn) maybe("dr")?.focus({ preventScroll: true });
+  } finally { turning = false; drawWear(); }
 }
 
 // ----- wearing -----
@@ -79,7 +141,7 @@ function celebrate() {
   const el = q("#sl .look");
   if (!el || calm()) return;
   el.classList.remove("worn"); void el.offsetWidth; el.classList.add("worn");
-  const colors = wearing(S.c.choice).flatMap((g) => g.colors).map((c) => COLORS[c][1]);
+  const colors = wearing(S.c.choice).flatMap((g) => g.colors).map(paint);
   for (let i = 0; i < 26; i++) {
     const p = document.createElement("span"), a = (i / 26) * Math.PI * 2, d = 90 + ((i * 37) % 90);
     p.className = "spark";
@@ -92,9 +154,9 @@ function celebrate() {
 // ----- what is behind the set -----
 const RELATION = { neutral: "כולם ניטרליים", one: "צבע חזק אחד", tones: "גוונים של צבע אחד", neighbours: "צבעים קרובים בגלגל הצבעים", far: "צבעים רחוקים בגלגל הצבעים" };
 export function aboutSet() {
-  const g = wearing(S.c.choice), r = rules(), worn = wornToday(), seen = (l: Tag[]) => l.filter((t) => t !== "recent" || !worn), no = seen(whySet(g, r)), ok = setOk(g, r), colors = [...new Set(g.flatMap((x) => x.colors))], lines = S.c.preferences?.instructions ?? [];
+  const g = wearing(S.c.choice), r = rules(), worn = wornToday(), seen = (l: Tag[]) => l.filter((t) => t !== "recent" || !worn), no = seen(whySet(g, r)), ok = setOk(g, r), lines = S.c.preferences?.instructions ?? [];
   sheet("הסט של היום", `<div class="rows"><div class="row"><span class="tick ${no.length ? "no" : ""}">${ic(no.length ? "info" : "check")}</span><span class="nm"><b>${no.length ? "לא הכול מתאים" : "הסט מתאים"}</b>${tags(ok, no)}</span></div>
-  ${g.length ? `<div class="row"><span class="nm"><b>צבעים</b><small>${RELATION[colorRelation(g)]}</small></span><span class="sws">${colors.map((c) => `<i style="--c:${COLORS[c][1]}"><span class="sr">${COLORS[c][0]}</span></i>`).join("")}</span></div>` : ""}</div>
+  ${g.length ? `<div class="row"><span class="nm"><b>צבעים</b><small>${RELATION[colorRelation(g)]}</small></span>${swatches(g.flatMap((x) => x.colors))}</div>` : ""}</div>
   <h3>ההוראות שלך לאג'נט</h3><div class="rows">${lines.length ? lines.map((x) => `<div class="row"><span class="nm">${esc(x)}</span></div>`).join("") : `<button class="row" data-a="instruction" data-v="new"><span class="tick idle">${ic("plus")}</span><span class="nm"><b>עוד אין הוראות</b><small>האג'נט בוחר רק מתוך ההתאמות. כדאי להוסיף הוראה</small></span>${ic("left")}</button>`}</div>
   ${g.length ? `<h3>הבגדים</h3><div class="rows">${g.map((x) => `<button class="row" data-a="garment" data-id="${x.id}" data-from="set"><span class="th">${pic(x)}</span><span class="nm"><b>${esc(x.name)}</b><small>${ago(x.daysSinceWorn)}</small>${tags([], seen(whyNot(x, r)))}</span>${ic("left")}</button>`).join("")}</div>` : ""}`);
 }
@@ -127,6 +189,7 @@ export function watchToday() {
     swap: (_b, d) => swapSheet(d.t as Type),
     pick: (_b, d) => { const t = d.t as Type; closeSheet(); choose(put(S.c.choice, t, d.id || null), d.id ? t : undefined); },
     "show-all": () => { $("allb").hidden = true; $("rest").hidden = false; },
+    draw: drawSet, undraw,
     wear, "about-set": aboutSet, history: historySheet, weather: weatherSheet,
     feel: (_b, d) => { S.feel = d.v as Feel; weatherSheet(); const p = maybe("wx"); if (p) p.innerHTML = pill(); },
   });

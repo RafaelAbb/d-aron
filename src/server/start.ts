@@ -3,6 +3,7 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { createApp } from "./app.ts";
 import { loadAssets } from "./assets.ts";
+import { loadCardArt } from "./closet/card.ts";
 import { Closet } from "./closet/closet.ts";
 import { cutouts, isnet, type Cleaner, type CutoutLimits } from "./closet/cutouts.ts";
 import { photoFolder } from "./closet/photos.ts";
@@ -43,7 +44,7 @@ export async function startServer(config: Config, o: { programs: string; version
     close(space: string) { open.get(space)?.store.close(); open.delete(space); },
   };
   const oauth = config.publicUrl ? setupOAuth(accounts, access, config.publicUrl, { resourceName: "D-Aron", scopes: SCOPES }) : noOAuth;
-  const app = createApp({ config, accounts, access, oauth, assets: loadAssets(join(o.programs, "public")), closets, cutouts: cuts, weather, today, version: o.version });
+  const app = createApp({ config, accounts, access, oauth, assets: loadAssets(join(o.programs, "public")), art: loadCardArt(join(o.programs, "card")), closets, cutouts: cuts, weather, today, version: o.version });
 
   // The first person comes in through a one-time link that only this machine's owner can read.
   const setupFile = paths(config.dataDir).setup;

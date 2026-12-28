@@ -2,7 +2,8 @@
 // file, so no caller goes round a rule. Who may call what is decided before it, by the door they came through.
 import { Refused } from "../kit/accounts.ts";
 import { nowIso, shortId } from "../kit/db.ts";
-import { autoName, daysBetween, SLOTS, SUBTYPES, type Day, type Garment, type Outfit, type Type } from "../../core/words.ts";
+import { autoName, families, isExact } from "../../core/color.ts";
+import { daysBetween, SLOTS, SUBTYPES, type Color, type Day, type Garment, type Outfit, type Type } from "../../core/words.ts";
 import { isWhole, type Rules } from "../../core/match.ts";
 import type { Cutout, Cutouts } from "./cutouts.ts";
 import { difference, fingerprint, sizeOf, type Fix, type PhotoFolder, type Picture } from "./photos.ts";
@@ -48,7 +49,7 @@ export class Closet {
   // ----- garments -----
   private checked(d: Details): Details {
     if (d.subtype && !Object.hasOwn(SUBTYPES[d.type], d.subtype)) throw new Refused(`תת־הסוג לא מתאים לסוג. אפשר: ${Object.keys(SUBTYPES[d.type]).join(", ")}`, 422);
-    return { ...d, colors: [...new Set(d.colors)], styles: [...new Set(d.styles)], name: d.name.trim() || autoName(d), note: d.note.trim() };
+    return { ...d, colors: [...new Set(d.colors.map((c) => c.toLowerCase() as Color))], styles: [...new Set(d.styles)], name: d.name.trim() || autoName(d), note: d.note.trim() };
   }
   /** A new garment, waiting for its photo and for someone's yes. */
   add(d: Details): GarmentView {
@@ -125,7 +126,7 @@ export class Closet {
     const g = this.need(id), mark = (x: string) => { const p = this.store.photos(x); return (p.find((y) => y.kind === "clean") ?? p[0])?.fingerprint; }, mine = mark(id);
     if (!mine) return [];
     const said = (x: Garment) => JSON.stringify([x.name, x.subtype, x.colors, x.pattern, x.warmth, x.dressiness, x.styles, x.rain, x.cut, x.note]);
-    return this.store.garments().filter((o) => o.id !== id && o.state !== "waiting" && o.state !== "out" && o.type === g.type && o.colors.some((c) => g.colors.includes(c)))
+    return this.store.garments().filter((o) => o.id !== id && o.state !== "waiting" && o.state !== "out" && o.type === g.type && families(o.colors).some((c) => families(g.colors).includes(c)))
       .map((o) => ({ id: o.id, name: o.name, by: said(o) === said(g) ? 0 : difference(mine, mark(o.id) ?? "") })).filter((o) => o.by <= ALIKE).sort((a, b) => a.by - b.by).slice(0, 3).map(({ id: i, name }) => ({ id: i, name }));
   }
   /** "It is the same garment": the new photos replace the old ones, and the new garment, which was only waiting, goes. */
@@ -193,6 +194,6 @@ export class Closet {
 
 /** One line of text about a garment, for an agent that reads before it looks. */
 export const inWords = (g: GarmentView) => ({
-  id: g.id, name: g.name, type: g.type as Type, ...(g.subtype ? { subtype: g.subtype } : {}), colors: g.colors, pattern: g.pattern, warmth: g.warmth, dressiness: g.dressiness, styles: g.styles, state: g.state,
+  id: g.id, name: g.name, type: g.type as Type, ...(g.subtype ? { subtype: g.subtype } : {}), colors: g.colors, ...(g.colors.some(isExact) ? { colorsCountAs: families(g.colors) } : {}), pattern: g.pattern, warmth: g.warmth, dressiness: g.dressiness, styles: g.styles, state: g.state,
   ...(g.rain ? { goodForRain: true } : {}), ...(g.cut ? { cut: g.cut } : {}), ...(g.note ? { note: g.note } : {}), daysSinceWorn: g.daysSinceWorn, hasPhoto: !!g.photo,
 });

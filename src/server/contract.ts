@@ -10,7 +10,8 @@ const SEEN = /\r?\n|\ufe0f|(?<![\u200d-\u200f])[\u200e\u200f](?![\u200d-\u200f])
 const text = (max: number, min = 0) => z.string().max(max).refine((s) => !/\ufe0f{2}/.test(s) && !/[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\u2028\u2029]/u.test(s.replace(SEEN, "")), "characters that cannot be seen are not allowed").refine((s) => s.trim().length >= min, "must not be empty");
 export const Id = z.string().regex(/^[a-f0-9]{12}$/).describe("an id as the closet gives it");
 export const GarmentType = z.enum(SLOTS as [(typeof SLOTS)[number], ...(typeof SLOTS)[number][]]);
-export const Color = z.enum(COLOR_KEYS as [(typeof COLOR_KEYS)[number], ...(typeof COLOR_KEYS)[number][]]);
+export const NamedColor = z.enum(COLOR_KEYS as [(typeof COLOR_KEYS)[number], ...(typeof COLOR_KEYS)[number][]]);
+export const Color = z.union([NamedColor, z.templateLiteral(["#", z.string().regex(/^[0-9a-fA-F]{6}$/)])]).describe("a colour by name, or an exact one as #rrggbb. An exact one counts as the named colour it is closest to when clothes are filtered and matched");
 export const Style = z.enum(keys(STYLES));
 export const StateKey = z.enum(keys(STATES));
 export const DateKey = z.iso.date();
@@ -46,7 +47,7 @@ export const Gaps = z.strictObject(Object.fromEntries(SLOTS.map((s) => [s, Gap])
 const instructions = z.array(text(LIMITS.instruction, 1)).max(LIMITS.instructions).describe("instructions for agents, in the person's own words");
 export const Preferences = z.object({ city: text(60, 2), instructions, gaps: Gaps }).meta({ id: "Preferences" });
 export const PreferencesPatch = z.strictObject({ city: text(60, 2), instructions, gaps: Gaps.partial() }).partial();
-export const Weather = z.object({ city: z.string(), country: z.string(), date: DateKey, hours: z.array(z.object({ hour: z.number().int(), temp: z.number(), rain: z.number() })), min: z.number(), max: z.number(), rain: z.number().describe("the highest chance of rain, in percent") }).meta({ id: "Weather" });
+export const Weather = z.object({ city: z.string(), country: z.string(), date: DateKey, hours: z.array(z.object({ hour: z.number().int(), temp: z.number(), rain: z.number(), cloud: z.number().optional() })), min: z.number(), max: z.number(), rain: z.number().describe("the highest chance of rain, in percent") }).meta({ id: "Weather" });
 export const Worn = z.object({ date: DateKey, outfit: Outfit }).meta({ id: "Worn" });
 const part = z.number().min(0).max(1);
 export const Box = z.tuple([part, part, part, part]).describe("left, top, width and height, as parts of the photo");
