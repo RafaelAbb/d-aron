@@ -37,9 +37,9 @@ export function weatherSource(o: { on: boolean; get?: Get }) {
       return await cached(`day ${city} ${new Date().toISOString().slice(0, 13)}`, KEEP, async () => {
         const c = (await cities(city))[0];
         if (!c) throw new NoCity();
-        const r = await json(`https://api.open-meteo.com/v1/forecast?${new URLSearchParams({ latitude: c.lat.toFixed(2), longitude: c.lon.toFixed(2), hourly: "temperature_2m,precipitation_probability", forecast_days: "1", timezone: "auto" })}`);
-        const h = r.hourly as { time: string[]; temperature_2m: (number | null)[]; precipitation_probability?: (number | null)[] };
-        const hours = h.time.map((t, i) => ({ hour: Number(t.slice(11, 13)), temp: h.temperature_2m[i], rain: h.precipitation_probability?.[i] ?? 0 })).filter((x): x is Weather["hours"][number] => typeof x.temp === "number" && x.hour >= FROM && x.hour <= TO).map((x) => ({ ...x, temp: Math.round(x.temp) }));
+        const r = await json(`https://api.open-meteo.com/v1/forecast?${new URLSearchParams({ latitude: c.lat.toFixed(2), longitude: c.lon.toFixed(2), hourly: "temperature_2m,precipitation_probability,cloud_cover", forecast_days: "1", timezone: "auto" })}`);
+        const h = r.hourly as { time: string[]; temperature_2m: (number | null)[]; precipitation_probability?: (number | null)[]; cloud_cover?: (number | null)[] };
+        const hours = h.time.map((t, i) => ({ hour: Number(t.slice(11, 13)), temp: h.temperature_2m[i], rain: h.precipitation_probability?.[i] ?? 0, ...(typeof h.cloud_cover?.[i] === "number" ? { cloud: h.cloud_cover[i] } : {}) })).filter((x): x is Weather["hours"][number] => typeof x.temp === "number" && x.hour >= FROM && x.hour <= TO).map((x) => ({ ...x, temp: Math.round(x.temp) }));
         if (!hours.length) throw new Error("no hours");
         const t = hours.map((x) => x.temp);
         return { city, country: c.country, date: h.time[0]!.slice(0, 10), hours, min: Math.min(...t), max: Math.max(...t), rain: Math.max(...hours.map((x) => x.rain)) };

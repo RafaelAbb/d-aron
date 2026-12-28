@@ -18,6 +18,10 @@ wheel of 12 parts: red, burgundy and pink at 0, orange 2, yellow 4, green 6, tur
 10. Up to 2 parts apart are neighbours. This is the common "one colour, neighbouring colours, or colour on neutrals"
 advice as a rule; colours far apart can look good on purpose, which is why this check can be left out.
 
+**An exact colour** counts as the named colour that looks closest to it, by distance in OKLab, a space where equal steps look
+equal. Each name has a few shades of its own in `src/core/color.ts`, so that a dark green is not taken for a brown. The
+closest name is used for matching, for filters, for the garment's own name and for the question about a likeness.
+
 **Weather**, by the hours 6 to 22: rain means a chance above 50%, hot means above 25°.
 
 - Below 10°, a difference of 8° or more, or rain that is not on a hot day: a layer is needed.
@@ -30,6 +34,9 @@ Without a forecast the weather is not checked, unless the person says that it is
 A search looks at up to 300,000 combinations and keeps up to 20,000 sets; past that it searches
 again with an equal part for each garment, so that none is left out for its place in the closet, and says that there may be more. Of more than 1,000 sets,
 some from everywhere among them are shown, and up to 220 in all.
+
+**A draw** takes one of the sets that pass, each with the same chance, and other clothes than now if there are
+others. When the search was cut short, it is one of the sets that were found. A hat and a bag are not drawn. The person's instructions to agents are not checked by it: the server does not read them.
 
 **Not checked yet:** how dressy each garment is, and patterns together. Both are kept with every garment. An agent is told
 to judge them itself.

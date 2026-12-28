@@ -3,7 +3,8 @@
 //
 // Between garments two things are checked for now: a shared style, and colours that are related. Dressiness and
 // pattern are kept with each garment and wait for a later version (docs/matching.md).
-import { SLOTS, type Color, type Day, type Garment, type Gaps, type Outfit, type Type } from "./words.ts";
+import { families } from "./color.ts";
+import { SLOTS, type Day, type Garment, type Gaps, type NamedColor, type Outfit, type Type } from "./words.ts";
 
 export const TAGS = { style: "סגנון", color: "צבע", weather: "מזג אוויר", wash: "בכביסה", recent: "נלבש לאחרונה", missing: "חסר בגד" } as const;
 export type Tag = keyof typeof TAGS;
@@ -19,15 +20,15 @@ export const needsLayer = (d: Day) => d.min < 10 || d.max - d.min >= 8 || (isRai
 
 // ----- colour -----
 /** Where a strong colour stands on the 12-part colour wheel. The same place is one colour in its tones. */
-const WHEEL: Partial<Record<Color, number>> = { red: 0, burgundy: 0, pink: 0, orange: 2, yellow: 4, green: 6, turquoise: 7, blue: 8, lightblue: 8, purple: 10 };
+const WHEEL: Partial<Record<NamedColor, number>> = { red: 0, burgundy: 0, pink: 0, orange: 2, yellow: 4, green: 6, turquoise: 7, blue: 8, lightblue: 8, purple: 10 };
 /** Neutral colours, by the tones that repeat each other. They go with everything. */
-const TONE: Partial<Record<Color, number>> = { cream: 1, beige: 1, brown: 1, gold: 1, navy: 2, denim: 2, black: 3, grey: 3, silver: 3, white: 4 };
+const TONE: Partial<Record<NamedColor, number>> = { cream: 1, beige: 1, brown: 1, gold: 1, navy: 2, denim: 2, black: 3, grey: 3, silver: 3, white: 4 };
 /** Up to this many parts apart, two strong colours are neighbours. */
 const NEIGHBOURS = 2;
-const strong = (g: Garment) => g.colors.filter((c) => c in WHEEL);
-const apart = (a: Color, b: Color) => { const d = Math.abs(WHEEL[a]! - WHEEL[b]!); return Math.min(d, 12 - d); };
+const strong = (g: Garment) => families(g.colors).filter((c) => c in WHEEL);
+const apart = (a: NamedColor, b: NamedColor) => { const d = Math.abs(WHEEL[a]! - WHEEL[b]!); return Math.min(d, 12 - d); };
 const near = (a: Garment, b: Garment, max: number) => strong(a).some((x) => strong(b).some((y) => apart(x, y) <= max));
-const echoes = (a: Garment, b: Garment) => near(a, b, 0) || a.colors.some((x) => x in TONE && b.colors.some((y) => TONE[x] === TONE[y]));
+const echoes = (a: Garment, b: Garment) => near(a, b, 0) || families(a.colors).some((x) => x in TONE && families(b.colors).some((y) => TONE[x] === TONE[y]));
 /** Two garments' colours go together: one of them is neutral, or their strong colours are tones or neighbours. */
 export const colorsFit = (a: Garment, b: Garment) => !strong(a).length || !strong(b).length || near(a, b, NEIGHBOURS);
 
@@ -103,8 +104,8 @@ export interface Ask {
   keep?: string[];
   /** Only sets in which at least one garment has this style, and no garment has only other styles. */
   style?: Garment["styles"][number];
-  /** At least one garment in this colour. */
-  color?: Color;
+  /** At least one garment in this colour, or in an exact one that counts as it. */
+  color?: NamedColor;
   /** Add one of these to every set too. The layer the weather asks for is always there. */
   add?: ("outer" | "hat" | "bag")[];
   /** Style checks to leave out when too little is left. */
@@ -125,14 +126,14 @@ function search(all: Garment[], ask: Ask, r: Rules, fair: boolean): { sets: Garm
   const sets: Garment[][] = [], place = new Map(all.map((g, i) => [g, i]));
   let capped = false, step = 0;
   // Nothing in the closet can answer this: no need to look at every set to find that out.
-  if ((ask.color && !fits.some((g) => g.colors.includes(ask.color!))) || (ask.style && !fits.some((g) => g.styles.includes(ask.style!)))) return { sets, capped };
+  if ((ask.color && !fits.some((g) => families(g.colors).includes(ask.color!))) || (ask.style && !fits.some((g) => g.styles.includes(ask.style!)))) return { sets, capped };
   const goes = (set: Garment[], g: Garment) => (relax.has("color") || set.every((x) => colorsFit(x, g))) && (relax.has("style") || styled([...set, g]).length < 2 || sharedStyles([...set, g]).length > 0);
   for (const base of bases) {
     const lists = base.map(of), deep = lists.map((_, i) => lists.slice(i + 1).reduce((n, l) => n + l.length, 0));
     if (lists.some((l) => !l.length)) continue;
     const grow = (set: Garment[], i: number, room: number, until: number) => {
       if (sets.length >= room || (step >= until && i < lists.length)) { capped = true; return; }
-      if (i === lists.length) { if ((!ask.style || set.some((g) => g.styles.includes(ask.style!))) && (!ask.color || set.some((g) => g.colors.includes(ask.color!)))) sets.push(set); return; }
+      if (i === lists.length) { if ((!ask.style || set.some((g) => g.styles.includes(ask.style!))) && (!ask.color || set.some((g) => families(g.colors).includes(ask.color!)))) sets.push(set); return; }
       // Each list starts somewhere else, so that it does not leave out the same garments beside it every time.
       const l = lists[i]!, from = l.length ? set.reduce((n, g) => n + place.get(g)!, 0) % l.length : 0;
       for (let k = 0; k < l.length; k++) { const g = l[(from + k) % l.length]!; step++; if (!goes(set, g)) continue; const more = fair ? l.length - k : 1; grow([...set, g], i + 1, Math.min(room, sets.length + Math.max(1, Math.floor((room - sets.length) / more))), Math.min(until, step + Math.max(deep[i]!, Math.floor((until - step) / more)))); }
@@ -140,6 +141,18 @@ function search(all: Garment[], ask: Ask, r: Rules, fair: boolean): { sets: Garm
     grow([], 0, sets.length + MOST / bases.length, step + STEPS / bases.length);
   }
   return { sets, capped };
+}
+/** A set drawn by chance out of all that pass, and other clothes than `now` where there are others. `pool`: those it was drawn from. Nobody weighs it. */
+export function draw(all: Garment[], r: Rules, now: Outfit = {}, chance: () => number = Math.random): { set: Garment[]; of: number; atLeast: boolean; pool: Garment[][] } | null {
+  const { sets, capped } = findSets(all, {}, r), same = (set: Garment[]) => set.every((g) => now[g.type] === g.id), others = sets.filter((s) => !same(s)), from = others.length ? others : sets;
+  return from.length ? { set: from[Math.min(from.length - 1, Math.floor(chance() * from.length))]!, of: sets.length, atLeast: capped, pool: from } : null;
+}
+/** When nothing passes: the checks of which any one alone is what stops it. "missing" when there is no whole set to begin with. */
+export function stops(all: Garment[], r: Rules): Tag[] {
+  const some = (x: Partial<Rules>, relax: Ask["relax"] = []) => findSets(all, { relax }, { ...r, ...x }).sets.length > 0;
+  const free = Object.fromEntries(SLOTS.map((s) => [s, 0])) as Gaps, here = (t: Type) => all.some((g) => g.type === t && g.state === "in");
+  if (!here("shoes") || !(here("dress") || (here("top") && here("bottom")))) return ["missing"];
+  return inOrder([...(some({}, ["style"]) ? ["style" as const] : []), ...(some({}, ["color"]) ? ["color" as const] : []), ...(r.day && some({ day: null }) ? ["weather" as const] : []), ...(some({ gaps: free }) ? ["recent" as const] : [])]);
 }
 const LOOKED = 1000;
 /** A varied part of the sets: each next one is made of the garments that were shown least. Not an order of quality. */

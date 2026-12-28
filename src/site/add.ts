@@ -1,6 +1,8 @@
 // Adding a garment: a photo, a form filled by pressing, and then the background comes off and waits for a yes.
-import { autoName, COLOR_KEYS, COLORS, PATTERNS, STYLES, SUBTYPES, TYPES, type Color, type Pattern, type Style, type Type } from "../core/words.ts";
+import { autoName, colorName, isExact, paint } from "../core/color.ts";
+import { COLOR_KEYS, COLORS, PATTERNS, STYLES, SUBTYPES, TYPES, type Color, type Pattern, type Style, type Type } from "../core/words.ts";
 import { api } from "./api.ts";
+import { adder, counted, exact, ownName, picker, watchPicker } from "./colors.ts";
 import { HOOK, img, middle, pic } from "./look.ts";
 import { by, keep, S, type Item } from "./state.ts";
 import { $, attempt, calm, closeSheet, esc, ic, maybe, on, q, sheet, toast } from "./ui.ts";
@@ -57,7 +59,7 @@ const missing = () => ([[draft.type, "סוג"], [draft.colors.length, "צבע"],
 const RAINED: Draft["type"][] = ["shoes", "outer"];
 const formBody = () => `<div class="fhead"><span class="fp"><img src="${photo!.url}" alt=""></span><label>שם<input type="text" id="fn" maxlength="60" value="${esc(draft.name)}" placeholder="${esc(suggested()) || "יתמלא לפי הסוג והצבע"}" autocomplete="off"></label></div>
   <h3>סוג</h3>${chips("type", draft.type, Object.entries(TYPES))}${draft.type ? `<div class="subs">${chips("subtype", draft.subtype, Object.entries(SUBTYPES[draft.type]))}</div>` : ""}
-  <h3>צבעים <span class="mut">${draft.colors.map((c) => COLORS[c][0]).join(", ")}</span></h3><div class="cols">${COLOR_KEYS.map((c) => `<button data-a="draft" data-f="colors" data-v="${c}" style="--c:${COLORS[c][1]}" aria-label="${COLORS[c][0]}" aria-pressed="${draft.colors.includes(c)}">${ic("check")}</button>`).join("")}</div>
+  <h3>צבעים <span class="mut">${draft.colors.map((c) => (isExact(c) ? ownName(c) : colorName(c))).join(", ")}</span></h3><div class="cols">${[...COLOR_KEYS, ...exact(draft.colors)].map((c) => `<button data-a="draft" data-f="colors" data-v="${c}" style="--c:${paint(c)}" aria-label="${isExact(c) ? ownName(c) : COLORS[c][0]}" aria-pressed="${draft.colors.includes(c)}">${ic("check")}</button>`).join("")}<label class="own">${ic("plus")}${picker("draft", draft.colors)}</label></div>${adder("draft", draft.colors)}${counted(draft.colors)}
   <h3>חום</h3>${scale("warmth", "קליל", "חם")}<h3>אלגנטיות</h3>${scale("dressiness", "יומיומי", "חגיגי")}
   ${RAINED.includes(draft.type) ? `<h3>מתאים לגשם</h3>${chips("rain", String(draft.rain), [["true", "כן"], ["false", "לא"]])}` : ""}
   <h3>דוגמה</h3>${chips("pattern", draft.pattern, Object.entries(PATTERNS))}<h3>סגנון <span class="mut">לא חובה, ועוזר להתאמות</span></h3>${chips("styles", draft.styles, Object.entries(STYLES))}`;
@@ -273,5 +275,6 @@ export function watchAdd(o: { changed: () => void }) {
     "drop-photo": () => { forget(); drawAdd(); }, "clean-again": () => clean(), retake: () => askPhoto(true, () => void clean()), fix: fixSheet, "fix-reset": () => { edge = startEdge(); ($("rr") as HTMLInputElement).value = "0"; drawEdge(); }, "fix-save": (b) => saveFix(b as HTMLButtonElement), "toggle-original": toggleOriginal,
     approve: () => (target ? yes(target.id) : alike.length ? same() : yes(null)), "same-garment": () => { const o = alike[0]!.id; closeSheet(); return yes(o); }, "another-garment": () => { alike = []; closeSheet(); return yes(null); }, another: () => { forget(); drawAdd(); },
   });
+  watchPicker($("in"), "draft", (c) => { if (maybe("fb") && !draft.colors.includes(c)) fill("colors", c); });
   $("in").addEventListener("input", (e) => { const t = e.target as HTMLInputElement; if (t.id === "fn") draft.name = t.value; });
 }

@@ -8,7 +8,7 @@ server uses beyond them.
 |---|---|---|
 | Icons in the style of Lucide, some of its basic shapes the same | `src/site/ui.ts` | ISC, © Lucide Contributors; some shapes from Feather, MIT, © Cole Bemis |
 | Sample photos | `demo/`, listed in [demo/SOURCES.md](demo/SOURCES.md) | CC0 1.0 |
-| Rubik, the typeface | from the package `@fontsource-variable/rubik`, served by the server | SIL Open Font License 1.1, © The Rubik Project Authors |
+| Rubik, the typeface | from the package `@fontsource-variable/rubik`, served by the server; and `assets/Rubik.ttf`, for the pictures that the server draws, with its licence in `assets/Rubik-OFL.txt` | SIL Open Font License 1.1, © The Rubik Project Authors |
 | Weather | asked from [Open-Meteo](https://open-meteo.com) while the server runs | data CC BY 4.0; the free service is for noncommercial use |
 | ISNet, the model that removes backgrounds | **not in this repository**; `npm run model` downloads it | see below |
 

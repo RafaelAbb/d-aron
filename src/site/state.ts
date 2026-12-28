@@ -6,7 +6,7 @@ import { ic, toast } from "./ui.ts";
 
 export interface Pic { url: string; width: number; height: number }
 export interface Item extends Garment { photo: (Pic & { kind: "original" | "clean" }) | null; original: Pic | null; clean: Pic | null; added: string | null; lastWorn: string | null; daysSinceWorn: number | null }
-export interface Me { person: { id: string; name: string; email: string }; serverAdmin: boolean; sessions: number; closets: { id: string; name: string; owner: string; level: "view" | "edit" | "manage" }[] }
+export interface Me { person: { id: string; name: string; email: string }; serverAdmin: boolean; sessions: number; version: string; closets: { id: string; name: string; owner: string; level: "view" | "edit" | "manage" }[] }
 interface Closet { id: string; owner: string; level: "view" | "edit" | "manage"; today: string; garments: Item[]; choice: Outfit; history: { date: string; outfit: Outfit }[]; preferences: { city: string; instructions: string[]; gaps: Gaps } | null; weather: Weather | null }
 
 export const S = {

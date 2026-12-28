@@ -7,7 +7,7 @@ import { Refused } from "./kit/accounts.ts";
 import { Busy } from "./closet/cutouts.ts";
 import { answers, refuse, titleOf } from "./kit/http.ts";
 
-export type Who = "anyone" | "person" | "closet" | "edit" | "owner" | "admin" | "link" | "edit-or-agent";
+export type Who = "anyone" | "person" | "closet" | "edit" | "owner" | "admin" | "link" | "edit-or-agent" | "look-or-agent";
 export interface Route {
   method: "get" | "post" | "put" | "patch" | "delete";
   /** As Express writes it: /garments/:id */
@@ -93,7 +93,7 @@ const DOORS: Record<Who, { security: Record<string, string[]>[]; refuses: number
   anyone: { security: [], refuses: [403, 429] }, link: { security: [], refuses: [403, 404, 429] },
   person: { security: [{ session: [] }], refuses: [401, 403] }, closet: { security: [{ session: [] }], refuses: [401, 403] }, edit: { security: [{ session: [] }], refuses: [401, 403] },
   owner: { security: [{ session: [] }], refuses: [401, 403] }, admin: { security: [{ session: [] }], refuses: [401, 403] },
-  "edit-or-agent": { security: [{ session: [] }, { agentKey: [] }], refuses: [401, 403] },
+  "edit-or-agent": { security: [{ session: [] }, { agentKey: [] }], refuses: [401, 403] }, "look-or-agent": { security: [{ session: [] }, { agentKey: [] }], refuses: [401, 403] },
 };
 
 export function describe(routes: Route[], o: { version: string; base: string; cookie: string }) {
@@ -113,7 +113,7 @@ export function describe(routes: Route[], o: { version: string; base: string; co
   for (const r of routes) {
     const params = [...r.path.matchAll(/:(\w+)/g)].map((m) => ({ name: m[1], in: "path", required: true, schema: { type: "string" } }));
     const query = r.query ? Object.entries((shape(r.query, "input") as { properties?: Record<string, unknown> }).properties ?? {}).map(([name, schema]) => ({ name, in: "query", required: !(r.query!.shape[name] as z.ZodType).safeParse(undefined).success, schema })) : [];
-    const space = ["closet", "edit", "owner", "edit-or-agent"].includes(r.who) && !r.path.includes(":closet") ? [{ name: "x-space", in: "header", required: false, description: "Which closet, for a person who has more than one. Without it, their first.", schema: { type: "string" } }] : [];
+    const space = ["closet", "edit", "owner", "edit-or-agent", "look-or-agent"].includes(r.who) && !r.path.includes(":closet") ? [{ name: "x-space", in: "header", required: false, description: "Which closet, for a person who has more than one. Without it, their first.", schema: { type: "string" } }] : [];
     const refuses = [...new Set([...DOORS[r.who].refuses, ...(r.body ? [400, 413, 415, 422] : []), ...(r.photo ? [400, 413, 415, 422, 503] : []), ...(r.query ? [422] : []), ...(space.length ? [503] : []), ...(r.refuses ?? []), 500])].sort();
     (paths[r.path.replace(/:(\w+)/g, "{$1}")] ??= {})[r.method] = {
       operationId: r.name, summary: r.about, tags: [r.group], security: DOORS[r.who].security, parameters: [...params, ...query, ...space],
@@ -125,6 +125,6 @@ export function describe(routes: Route[], o: { version: string; base: string; co
     openapi: "3.1.0",
     info: { title: "D-Aron", version: o.version, description: "A private digital closet. Errors are problem details (RFC 9457). Writes from a browser must come from the site itself.", license: { name: "PolyForm Noncommercial 1.0.0", url: "https://polyformproject.org/licenses/noncommercial/1.0.0/" } },
     servers: [{ url: o.base }], paths,
-    components: { schemas, securitySchemes: { session: { type: "apiKey", in: "cookie", name: o.cookie, description: "A person who signed in on the site" }, agentKey: { type: "http", scheme: "bearer", description: "An agent's key or sign-in token, with the edit permission" } } },
+    components: { schemas, securitySchemes: { session: { type: "apiKey", in: "cookie", name: o.cookie, description: "A person who signed in on the site" }, agentKey: { type: "http", scheme: "bearer", description: "An agent's key or sign-in token, with the permission that the address asks for: editing, or pictures" } } },
   };
 }

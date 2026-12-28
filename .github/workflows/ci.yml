@@ -36,6 +36,11 @@ jobs:
           LINK=$(docker exec daron cat /data/first-setup.txt); A="http://127.0.0.1:8080/api/v1"; O="origin: http://127.0.0.1:8080"
           curl -fsS -c jar -H "$O" -H 'content-type: application/json' -d '{"name":"demo","email":"demo@example.com","password":"a demo password"}' "$A/setup/${LINK##*/}"
           curl -fsS -b jar -H "$O" -H 'content-type: image/jpeg' --data-binary @demo/teeb.jpg -o cut.webp "$A/cutouts" && file cut.webp | grep Web/P
+          put() { curl -fsS -b jar -H "$O" -H 'content-type: application/json' -X "$1" -d "$3" "$A$2"; }
+          G=$(put POST /garments '{"type":"top","colors":["#3a7d44"],"warmth":2,"dressiness":2}' | jq -r .id)
+          curl -fsS -b jar -H "$O" -H 'content-type: image/jpeg' -X PUT --data-binary @demo/teeb.jpg -o /dev/null "$A/garments/$G/photo"
+          put PATCH "/garments/$G" '{"state":"in"}' > /dev/null; put PUT /choice "{\"top\":\"$G\"}" > /dev/null
+          curl -fsS -b jar -o set.jpg "$A/choice/picture" && file set.jpg | grep 'JPEG.*1080x'
           docker restart daron; up
           curl -fsS -b jar "$A/me" | grep demo@example.com
           docker exec daron node dist/cli.js reset-link demo@example.com | grep /reset/

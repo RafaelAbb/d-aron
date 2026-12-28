@@ -54,6 +54,10 @@ upright, at most 1600 points, WebP, with nothing the camera wrote in it, such as
 closet calls the original. The clean one is at most 1000 points. A new photo of a garment that is
 already there is first a garment of its own, and takes the old one's place only on a yes.
 
+**The picture of a set** is drawn by `closet/card.ts` when someone asks for it: the clothes, their details, and the weather in
+fixed words. Its ground, icons and logo are drawn once, by `npm run build`, because the running server refuses to open
+SVG. Pictures are drawn one at a time, and none is kept.
+
 ## Security
 
 Checked against OWASP Top 10, ASVS and the OWASP MCP Top 10. What holds it:
@@ -65,7 +69,8 @@ Checked against OWASP Top 10, ASVS and the OWASP MCP Top 10. What holds it:
   only from addresses it was opened from before, so trying someone's mail does not keep them out at home. There is no second
   factor. A session lasts 60 days from its last use.
 - **Keys** are kept only as hashes, are at most what their person may do, end after 90 days, and end with the person's
-  access. An agent's key opens `/mcp` and `/cutouts`, and never the rest of the API.
+  access. An agent's key opens `/mcp`, `/cutouts` and
+  `/choice/picture`, and never the rest of the API.
 - **Who is asking** is checked after the whole request arrived, right before the work, so nobody finishes with a
   permission that ended while they were still sending.
 - **OAuth** for apps: PKCE and no client secrets, exact return addresses, tokens for this server only, and an approval
