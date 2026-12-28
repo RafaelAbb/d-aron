@@ -1,0 +1,14 @@
+.git
+.github
+node_modules
+dist
+model
+data
+demo
+tests
+docs
+skills
+*.md
+!THIRD_PARTY_NOTICES.md
+**/*.local.*
+**/.env*

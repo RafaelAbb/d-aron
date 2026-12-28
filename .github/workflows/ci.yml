@@ -1,0 +1,47 @@
+name: ci
+on:
+  push: { branches: [main] }
+  pull_request:
+permissions:
+  contents: read
+concurrency: { group: "ci-${{ github.ref }}", cancel-in-progress: true }
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci --ignore-scripts && node node_modules/esbuild/install.js
+      - run: npm audit --omit=dev --audit-level=high
+      - uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
+        with: { path: model, key: isnet-general-use-60920e99 }
+      - run: npm run model # checked against its known fingerprint, also when it comes from the cache
+      - run: npm run typecheck
+      - run: npm test
+  container:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with: { persist-credentials: false }
+      - run: docker build -t daron .
+      - name: Starts empty, cleans a photo, and keeps its data over a restart
+        run: |
+          docker run -d --name daron --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges -p 127.0.0.1:8080:8080 -v daron-data:/data daron
+          up() { for i in $(seq 30); do curl -fsS http://127.0.0.1:8080/health && return; sleep 1; done; docker logs daron; exit 1; }
+          up
+          LINK=$(docker exec daron cat /data/first-setup.txt); A="http://127.0.0.1:8080/api/v1"; O="origin: http://127.0.0.1:8080"
+          curl -fsS -c jar -H "$O" -H 'content-type: application/json' -d '{"name":"demo","email":"demo@example.com","password":"a demo password"}' "$A/setup/${LINK##*/}"
+          curl -fsS -b jar -H "$O" -H 'content-type: image/jpeg' --data-binary @demo/teeb.jpg -o cut.webp "$A/cutouts" && file cut.webp | grep Web/P
+          docker restart daron; up
+          curl -fsS -b jar "$A/me" | grep demo@example.com
+          docker exec daron node dist/cli.js reset-link demo@example.com | grep /reset/
+          docker exec daron node dist/cli.js check
+          docker exec daron sh -c '! ls node_modules | grep -E "vitest|esbuild|jsdom|typescript"'
+          docker stop daron
+          COPY=$(docker run --rm -v daron-data:/data daron ls /data/backups | grep daily- | tail -1)
+          docker run --rm -v daron-data:/data daron node dist/cli.js restore "$COPY"
+          docker start daron; up

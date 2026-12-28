@@ -1,0 +1,27 @@
+name: daron
+services:
+  daron:
+    build: .
+    image: daron
+    container_name: daron
+    restart: unless-stopped
+    ports: ["127.0.0.1:8080:8080"] # put https in front of it (docs/self-hosting.md)
+    volumes: ["daron-data:/data"]
+    read_only: true
+    tmpfs: ["/tmp"]
+    cap_drop: ["ALL"]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 2g
+    pids_limit: 200
+    environment: # from a file named .env beside this one, or from the shell; docs/self-hosting.md says what each does
+      DARON_PUBLIC_URL: ${DARON_PUBLIC_URL:-}
+      DARON_PROXIES: ${DARON_PROXIES:-1}
+      DARON_AUTH_SECRET: ${DARON_AUTH_SECRET:-}
+      DARON_SHOW_SETUP_LINK: ${DARON_SHOW_SETUP_LINK:-}
+      DARON_CITY: ${DARON_CITY:-}
+      DARON_WEATHER: ${DARON_WEATHER:-}
+      DARON_TIME_ZONE: ${DARON_TIME_ZONE:-}
+      DARON_CLEANER_MB: ${DARON_CLEANER_MB:-1800}
+volumes:
+  daron-data:
+    name: daron-data
