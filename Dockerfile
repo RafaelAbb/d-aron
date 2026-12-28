@@ -1,5 +1,5 @@
 # Build in the full image, run in the slim one (same Debian release). SQLite is Node's own (node:sqlite).
-FROM node:24-bookworm@sha256:94e2ee3f505eff24c7ce2b866a6df9285f9652c42c9beefd1070ec3effc13e1f AS build
+FROM node:26-bookworm@sha256:46b1474ea201f33d5e7e48161021d9951de265d886ec0e638ebfb430ac3e84be AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 # No package runs a script of its own while it installs; esbuild's is the one the build needs.
@@ -12,7 +12,7 @@ COPY . .
 # The server is bundled; only two packages with programs of their own stay beside it, for this kind of machine alone.
 RUN npm run build && node scripts/runtime.mjs /runtime
 
-FROM node:24-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202
+FROM node:26-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214
 WORKDIR /app
 ENV NODE_ENV=production DATA_DIR=/data HOST=0.0.0.0 PORT=8080 NODE_NO_WARNINGS=1
 COPY --from=build /runtime/node_modules ./node_modules
