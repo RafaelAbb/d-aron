@@ -8,7 +8,6 @@ better of two sets that pass is for the person, or for their agent.
 |---|---|
 | `style` | one style is shared by every garment that has a style written. A garment without one fits all |
 | `color` | in every pair, one of the two is neutral, or their strong colours are one colour in its tones or neighbours |
-| `weather` | see below |
 | `wash` | nothing is in the wash or gone from the closet |
 | `recent` | nothing was worn within the days set for its type. At first 7 for tops and dresses, 0 for the rest |
 | `missing` | it has shoes, and a top with a bottom or a dress |
@@ -22,21 +21,32 @@ advice as a rule; colours far apart can look good on purpose, which is why this 
 equal. Each name has a few shades of its own in `src/core/color.ts`, so that a dark green is not taken for a brown. The
 closest name is used for matching, for filters, for the garment's own name and for the question about a likeness.
 
-**Weather**, by the hours 6 to 22: rain means a chance above 50%, hot means above 25°.
+**Weather** keeps nothing out. It is told beside a garment or a set, and what suits the day comes first: in a change of
+one garment, in the sets that an agent gets, and in a draw. It goes by the hours 6 to 22: rain means a chance above 50%,
+hot means above 25°.
 
-- Below 10°, a difference of 8° or more, or rain that is not on a hot day: a layer is needed.
-- Hot: nothing with warmth 4 or 5, and no layer unless the difference asks for one.
-- Rain: shoes and layer that suit rain.
-- A sun hat (warmth 1) only from 20°.
+- Below 10°, a difference of 8° or more, or rain that is not on a hot day: a set without a layer says so.
+- Hot: a note on warmth 4 or 5, and on a layer unless the difference asks for one.
+- Rain: a note on shoes and a layer that are not marked for rain. Nothing else is looked at: trousers, tops,
+  dresses, hats and bags go in any rain.
+- A note on a sun hat (warmth 1) below 20°.
 
-Without a forecast the weather is not checked, unless the person says that it is cold, mild or hot.
+When a layer is asked for, a set without one is found only where no layer goes with the rest of it as well for the day. The tag `weather`
+is given only as a reason for, to a set that has something for the day and nothing against it. An agent gets the same
+facts as `suitsTheDay`, `noLayer` and `notForToday`.
 
-A search looks at up to 300,000 combinations and keeps up to 20,000 sets; past that it searches
+Without a forecast nothing is said about the weather, unless the person says that it is cold, mild or hot.
+
+On a day that asks for a layer there are two searches, with a layer and without. A search looks at up to 300,000 combinations and keeps up to 20,000 sets; past that it searches
 again with an equal part for each garment, so that none is left out for its place in the closet, and says that there may be more. Of more than 1,000 sets,
 some from everywhere among them are shown, and up to 220 in all.
+The searches that only explain why there are few sets stop at 50,000, so in a very large closet their counts are "at least".
 
-**A draw** takes one of the sets that pass, each with the same chance, and other clothes than now if there are
-others. When the search was cut short, it is one of the sets that were found. A hat and a bag are not drawn. The person's instructions to agents are not checked by it: the server does not read them.
+**A draw** takes one of the sets that pass and suit the day best, each with the same chance, and other clothes than now if there are
+others: from the next best when the best is the one that is on now. When the search was cut short, it is one of the sets that were found. A hat and a bag are not drawn. The person's instructions to agents are not checked by it: the server does not read them.
+
+**What is missing.** A kind of garment that the closet has none of is shown as an outline on the site. It is worked out from
+the garments, and nothing is kept about it. A kind that is all in the wash, or waits for its photo, is not missing.
 
 **Not checked yet:** how dressy each garment is, and patterns together. Both are kept with every garment. An agent is told
 to judge them itself.

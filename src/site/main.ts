@@ -1,7 +1,8 @@
 // The site: which screen is open, and the menu that moves between them.
-import { addScreen, approve, drawAdd, isWorking, leaveAdd, photoFor, watchAdd } from "./add.ts";
+import type { Type } from "../core/words.ts";
+import { addScreen, approve, drawAdd, isWorking, leaveAdd, photoFor, wantType, watchAdd } from "./add.ts";
 import { ApiError, currentCloset, setCloset } from "./api.ts";
-import { closetScreen, drawList, watchCloset } from "./closet.ts";
+import { clearFilters, closetScreen, drawList, watchCloset } from "./closet.ts";
 import { door, isDoor, watchDoors } from "./doors.ts";
 import { garmentSheet, watchGarment } from "./garment.ts";
 import { applyTheme, drawSettings, settingsScreen, watchSettings } from "./settings.ts";
@@ -87,6 +88,8 @@ watchGarment({
 });
 on({
   tab: (_b, d) => { closeSheet(); const t = d.v as Tab; if (t === S.tab) scrollTo({ top: 0, behavior: calm() ? "auto" : "smooth" }); else go(t, { push: true }); if (d.to) maybe(d.to)?.scrollIntoView({ block: "start", behavior: calm() ? "auto" : "smooth" }); },
+  lack: (_b, d) => { closeSheet(); wantType(d.t as Type); go("add", { push: true }); },
+  "in-wash": (_b, d) => { closeSheet(); clearFilters(); S.cat = d.t === "hat" || d.t === "bag" ? "acc" : d.t!; S.onRail = S.c.garments.find((g) => g.type === d.t && g.state === "wash")?.id ?? ""; go("closet", { push: true }); },
   again: () => void open(),
 });
 document.addEventListener("visibilitychange", () => void back());

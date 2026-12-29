@@ -8,7 +8,7 @@ import { FEELS, sameOutfit, type Day, type Feel, type Outfit } from "../core/wor
 import { PHOTO_LIMITS, contactSheet } from "./closet/photos.ts";
 import { dayInWords, oneByOne, type Asker, type choiceCard } from "./closet/card.ts";
 import { inWords, type Closet, type GarmentView } from "./closet/closet.ts";
-import { checkOutfit, matchSets } from "./closet/matching.ts";
+import { checkOutfit, dayFacts, matchSets } from "./closet/matching.ts";
 import type { WeatherSource } from "./closet/weather.ts";
 import { DateKey, Details, DetailsPatch, GarmentType, Id, NamedColor, Outfit as OutfitShape, StateKey, Style } from "./contract.ts";
 import { Refused } from "./kit/accounts.ts";
@@ -18,7 +18,7 @@ import type { Scope } from "./permissions.ts";
 import type { UploadLinks } from "./uploads.ts";
 
 export const INSTRUCTIONS = `D-Aron: a private digital closet. It holds clothes, one current choice for the person, and what was worn on which day.
-Choosing what to wear: get_preferences first (their instructions to you, in their own words), then match_sets. The server says only which sets pass its checks: a shared style, related colours, the weather, the wash, and what was worn too recently. It never says which is better, and the order means nothing: choose by the occasion and by their instructions. It does not check dressiness or patterns: judge those yourself.
+Choosing what to wear: get_preferences first (their instructions to you, in their own words), then match_sets. The server says only which sets pass its checks: a shared style, related colours, the wash, and what was worn too recently. The weather keeps nothing out: the sets that suit the day come first, and each one says what in it does not. Beyond that the server never says which is better: choose by the occasion and by their instructions, and tell them what the set lacks for the day. It does not check dressiness or patterns: judge those yourself.
 Read the text first. Ask for pictures (get_set_photos, if you have it) only of the few sets you consider.
 Write the set you chose with set_choice: their screen shows it, and they can change any garment there. If you have get_choice_picture, call it then and show them the picture: it is their set with the day's weather. Write mark_worn only when they said that they wore it.
 When they ask for a draw, a set by chance, use draw_set, and say that nobody weighed it.
@@ -49,7 +49,7 @@ export function buildMcp(c: McpContext): McpServer {
   const forecast = async (feel?: Feel): Promise<{ day: Day | null; told: unknown }> => {
     if (feel) return { day: FEELS[feel], told: { said: feel } };
     const w = await c.weather.today(store.preferences().city);
-    return { day: w, told: w ?? "No forecast right now, so the weather was not checked. Ask them whether it is cold, mild or hot, and pass it as weather." };
+    return { day: w, told: w ?? "No forecast right now, so nothing is said about the weather. Ask them whether it is cold, mild or hot, and pass it as weather." };
   };
   const weather = z.enum(["cold", "mild", "hot"]).optional().describe("only when there is no forecast, or they told you: used in place of the forecast");
   const silent = "They have written no instructions yet. You can still choose, from the matches alone. Tell them once, in the conversation, that adding a few on the site (Settings, instructions for agents) will make your choices fit them better, and offer a wording.";
@@ -72,19 +72,19 @@ export function buildMcp(c: McpContext): McpServer {
     const p = store.preferences();
     return { ...p, ...(p.instructions.length ? {} : { noInstructions: silent }) };
   });
-  tool("read", "match_sets", "Sets that match", "Sets whose garments share a style, have related colours, suit today's weather, are not in the wash and were not worn too recently. A varied part of them, in no order of quality, with a tag for each reason. When few or none pass, it says which check would give more if left out; leave out only style or colour, and tell them when you do.", {
+  tool("read", "match_sets", "Sets that match", "Sets whose garments share a style, have related colours, are not in the wash and were not worn too recently. A varied part of them, with a tag for each reason. Those that suit today's weather come first; the others say what does not suit it (suitsTheDay, noLayer, notForToday), and can be chosen too. Beyond that the order says nothing about quality. When few or none pass, it says how many there would be with a check left out (the same number can still be sets that suit the day better); leave out only style or colour, and tell them when you do.", {
     keep: z.array(Id).max(7).optional().describe("garments that must be in every set, for \"what goes with this\""), style: Style.optional().describe("for the occasion"), color: NamedColor.optional().describe("a colour that must appear"),
-    add: z.array(z.enum(["outer", "hat", "bag"])).max(3).optional().describe("include these too; the layer that the weather asks for is always there"), leave_out: z.array(z.enum(["color", "style"])).max(2).optional().describe("checks to leave out"),
+    add: z.array(z.enum(["outer", "hat", "bag"])).max(3).optional().describe("include these too; when the weather asks for a layer, sets with one come first anyway"), leave_out: z.array(z.enum(["color", "style"])).max(2).optional().describe("checks to leave out"),
     weather, count: z.number().int().min(1).max(20).default(8), skip: z.number().int().min(0).max(200).default(0).describe("how many you have already seen"),
   }, async (a) => {
     for (const id of a.keep ?? []) closet.garment(id); // says so when there is no such garment
     const w = await forecast(a.weather), p = store.preferences();
     return { weather: w.told, instructions: p.instructions.length ? p.instructions : silent, ...matchSets(closet, w.day, { keep: a.keep, style: a.style, color: a.color, add: a.add, relax: a.leave_out }, { size: a.count, skip: a.skip }) };
   });
-  tool("read", "draw_set", "A set by chance", "Draws one set by chance out of all that pass the checks, for when they ask for a draw. Nobody weighed it, so say that it is a draw. It writes nothing: write it with set_choice only if they want it.", { weather }, async (a) => {
+  tool("read", "draw_set", "A set by chance", "Draws one set by chance out of those that pass the checks and suit the day best, and another one than the current choice, for when they ask for a draw. fromTheBest is false when the only set that suits the day better is the current choice. Nobody weighed it, so say that it is a draw. It writes nothing: write it with set_choice only if they want it.", { weather }, async (a) => {
     const w = await forecast(a.weather), all = closet.garments(), rules = closet.rules(w.day), hit = draw(all, rules, store.choice(person));
     if (!hit) return { weather: w.told, drawn: null, stoppedBy: stops(all, rules) };
-    return { weather: w.told, drawn: { outfit: Object.fromEntries(hit.set.map((g) => [g.type, g.id])), garments: (hit.set as GarmentView[]).map(line) }, outOf: hit.of, atLeast: hit.atLeast };
+    return { weather: w.told, drawn: { outfit: Object.fromEntries(hit.set.map((g) => [g.type, g.id])), garments: (hit.set as GarmentView[]).map(line) }, outOf: hit.of, atLeast: hit.atLeast, fromTheBest: hit.best, ...dayFacts(hit.set, w.day) };
   });
   tool("read", "get_history", "What was worn", "The sets that were worn in the last days, the newest first.", { days: z.number().int().min(1).max(120).default(30) }, (a) => {
     const names = Object.fromEntries(closet.garments().map((g) => [g.id, g.name])), list = closet.history(person, a.days);
@@ -134,7 +134,7 @@ export function buildMcp(c: McpContext): McpServer {
     if (set.type && set.type !== closet.garment(garment).type && closet.garment(garment).lastWorn) throw new Refused("הבגד כבר נלבש, ולכן את הסוג שלו מחליפים רק באתר", 409);
     return line(closet.change(garment, set));
   }, { changes: true, again: true });
-  tool("edit", "set_choice", "Write the choice", "Writes the whole set that you chose for them, in place of the one before. Types you leave out become empty. The answer says whether it passes the checks; a set of their own wish may fail one, so say which.", { outfit: OutfitShape }, async (a) => {
+  tool("edit", "set_choice", "Write the choice", "Writes the whole set that you chose for them, in place of the one before. Types you leave out become empty. The answer says whether it passes the checks and what does not suit the day; a set of their own wish may fail one, so say which.", { outfit: OutfitShape }, async (a) => {
     const w = await forecast(), outfit = closet.choose(person, a.outfit as Outfit);
     return { outfit, check: checkOutfit(closet, w.day, outfit), shownOn: c.site, ...(agent.scopes.includes("photos") ? { next: "Show them get_choice_picture: this set as one picture, with the weather." } : {}) };
   }, { changes: true, again: true });

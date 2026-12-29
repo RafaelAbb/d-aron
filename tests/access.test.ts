@@ -99,7 +99,7 @@ describe("someone who was invited to look", () => {
     expect((await a.tools()).sort()).toEqual(["get_choice", "list_garments"]);
     const seen = JSON.stringify([await a.use("list_garments"), await a.use("get_choice")]);
     expect(seen).toContain(g.id);
-    for (const w of ["פרטית", "daysSinceWorn", "weather"]) expect(seen).not.toContain(w);
+    for (const w of ["פרטית", "daysSinceWorn", "weather", "suitsTheDay", "noLayer", "notForToday"]) expect(seen).not.toContain(w);
     expect((await guest.call("PATCH", `/closet/agents/${a.id}`, { edit: true, photos: true })).status).toBe(403);
     await s.owner.ok("PATCH", `/closet/agents/${a.id}`, { edit: true, photos: true }); // even the owner cannot give an agent more than its person has
     expect((await a.tools()).sort()).toEqual(["get_choice", "list_garments"]);

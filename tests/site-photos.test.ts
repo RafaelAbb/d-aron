@@ -61,7 +61,7 @@ describe("photos and the closet", () => {
     await p.tap('[data-a="fix-save"]');
     expect([p.$("#ht")!.textContent, (await s.owner.ok("GET", "/closet")).garments[0].photo.kind]).toEqual(["הרקע ירד", "clean"]);
   });
-  it("asks about rain where the weather check does, and says when only the weather stops every set", async () => {
+  it("asks about rain where the weather does, and a rainy day keeps no set from an agent", async () => {
     const s = await closet({ weather: forecast(12, 16, 80) }), p = await phone(s.owner, "/add"), k = await s.key();
     await p.tap('[data-a="gallery"]'); await p.give(await photo()); await fillForm(p);
     expect(p.$('#fb [data-f="rain"]')).toBeNull();
@@ -69,7 +69,9 @@ describe("photos and the closet", () => {
     expect((await s.owner.ok("GET", "/closet")).garments[0]).toMatchObject({ type: "shoes", rain: true });
     await p.tap('[data-a="approve"]');
     for (const d of [{ type: "top" }, { type: "bottom", colors: ["denim"] }]) await s.add({ styles: ["casual"], ...d });
-    expect(await k.use("match_sets")).toMatchObject({ found: 0, few: { ifLeftOut: { color: 0, style: 0, recent: 0, weather: 1 } } });
+    const r = await k.use("match_sets");
+    expect(r).toMatchObject({ found: 1, sets: [{ suitsTheDay: false, noLayer: expect.any(String) }], few: { inTheClosetNow: { outer: 0 } } });
+    expect(r.sets[0].notForToday).toBeUndefined(); expect(r.few.ifLeftOut).not.toHaveProperty("weather");
   });
   it("finds a skirt and not trousers, whatever apostrophe the phone types", async () => {
     const s = await full(), skirt = await s.add({ type: "bottom", subtype: "skirt", colors: ["black"] }), p = await phone(s.owner, "/closet"), ids = async (q: string) => { await p.tap("#fbtn"); await p.type("#ft", q); await p.tap("#fgo"); return p.$$(".tile").map((x) => x.dataset.id); };

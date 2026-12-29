@@ -1,7 +1,7 @@
 // What an agent can do with its tools.
 import sharp from "sharp";
 import { beforeAll, describe, expect, it } from "vitest";
-import { closet, photo, SHIRT, TODAY } from "./helpers.ts";
+import { closet, forecast, photo, SHIRT, TODAY } from "./helpers.ts";
 
 type C = Awaited<ReturnType<typeof closet>>;
 let s: C, a: Awaited<ReturnType<C["key"]>>, ids: Record<string, string>;
@@ -25,7 +25,7 @@ describe("choosing", () => {
   it("gets sets that pass, with fixed tags and facts, no score, and nothing that breaks a rule", async () => {
     const r = await a.use("match_sets"), tops = r.sets.map((x: { outfit: { top: string; bottom: string } }) => [x.outfit.top, x.outfit.bottom].join());
     expect(tops.sort()).toEqual([[ids.white, ids.jeans], [ids.white, ids.green], [ids.red, ids.jeans]].map((x) => x.join()).sort());
-    expect(Object.keys(r.sets[0]).sort()).toEqual(["colors", "matches", "outfit"]);
+    expect(Object.keys(r.sets[0]).sort()).toEqual(["colors", "matches", "outfit", "suitsTheDay"]);
     expect(JSON.stringify(r)).not.toMatch(/score|rank|best/i);
     expect(r.few).toMatchObject({ ifLeftOut: { color: 4, style: 3 } });
   });
@@ -38,9 +38,23 @@ describe("choosing", () => {
     expect((await a.use("match_sets", { keep: ["0123456789ab"] })).error).toContain("אין בגד כזה");
   });
   it("goes by the weather it is told only when it is told, and says when there is no forecast", async () => {
-    expect((await a.use("match_sets", { weather: "cold" })).found).toBe(0); // no layer in this closet
+    const cold = await a.use("match_sets", { weather: "cold" }); // no layer in this closet: told, and nothing is kept out
+    expect(cold.found).toBe((await a.use("match_sets")).found); expect(cold.sets.every((x: { suitsTheDay: boolean; noLayer?: string }) => !x.suitsTheDay && x.noLayer)).toBe(true);
     const x = await closet({ weather: null }), b = await x.key();
     expect((await b.use("match_sets")).weather).toContain("No forecast");
+    for (const d of [{ type: "top" }, { type: "bottom" }, { type: "shoes" }]) await x.add(d);
+    expect((await b.use("match_sets")).sets[0]).not.toHaveProperty("suitsTheDay");
+  });
+  it("gives the sets that suit the day first, over all the pages, and says what in the others does not", async () => {
+    const x = await closet({ weather: forecast(12, 16, 80) }), b = await x.key({ edit: true }), id: Record<string, string> = {};
+    for (const [k, d] of Object.entries({ t1: { type: "top" }, t2: { type: "top" }, b: { type: "bottom" }, dry: { type: "shoes" }, boots: { type: "shoes", rain: true }, thin: { type: "outer" }, coat: { type: "outer", rain: true } })) id[k] = (await x.add(d)).id;
+    const pages = await Promise.all([0, 3, 6].map((skip) => b.use("match_sets", { count: 3, skip }))), all = pages.flatMap((r) => r.sets), wrong = (r: { notForToday?: unknown[] }) => r.notForToday?.length ?? 0;
+    expect(all).toHaveLength(8); expect(new Set(all.map((r) => JSON.stringify(r.outfit))).size).toBe(8);
+    expect(all.map(wrong)).toEqual([0, 0, 1, 1, 1, 1, 2, 2]);
+    expect(all.map((r) => r.suitsTheDay)).toEqual([true, true, ...Array(6).fill(false)]);
+    expect(await b.use("draw_set")).toMatchObject({ suitsTheDay: true, fromTheBest: true, outOf: 2, drawn: { outfit: { shoes: id.boots, outer: id.coat } } });
+    const set = await b.use("set_choice", { outfit: { top: id.t1, bottom: id.b, shoes: id.dry } });
+    expect(set.check).toMatchObject({ fits: true, fails: [], suitsTheDay: false, noLayer: expect.any(String), notForToday: [{ id: id.dry, why: ["not marked as good in rain"] }] });
   });
   it("writes the choice, which the site then shows, and hears which check it fails", async () => {
     const good = await a.use("set_choice", { outfit: { top: ids.white, bottom: ids.jeans, shoes: ids.shoes } });

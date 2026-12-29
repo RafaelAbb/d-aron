@@ -75,11 +75,27 @@ describe("a set by chance", () => {
     expect(draw(all, free, {}, () => 1)!.set).toHaveLength(3);
     expect(draw([all[0]!, all[3]!, all[5]!], free, now)!.set).toHaveLength(3); // the only one there is
   });
+  it("is drawn from what suits the weather best, and from the rest when nothing does", () => {
+    const wet = { ...free, day: { min: 12, max: 16, rain: 80 } }, dry = [all[0]!, all[3]!, garment("s1", { type: "shoes", rain: false })], boots = garment("s2", { type: "shoes", rain: true }), thin = garment("o1", { type: "outer", rain: false }), coat = garment("o2", { type: "outer", rain: true }), ids = (l: Garment[]) => new Set(Array.from({ length: 80 }, () => draw(l, wet)!.set.map((g) => g.id).join()));
+    expect(ids(dry)).toEqual(new Set(["t1,b1,s1"])); // no jacket, and shoes that are not for the rain
+    expect(ids([...dry, boots])).toEqual(new Set(["t1,b1,s2"]));
+    expect(ids([...dry, boots, thin])).toEqual(new Set(["t1,b1,s2,o1"]));
+    expect(ids([...dry, boots, thin, coat])).toEqual(new Set(["t1,b1,s2,o2"]));
+    expect(draw([...dry, boots, thin, coat], wet)!.of).toBe(1);
+    expect(ids([...dry, garment("o3", { type: "outer", state: "wash" })])).toEqual(new Set(["t1,b1,s1"]));
+    expect(ids([garment("t4", { colors: ["red"] }), all[3]!, all[5]!, garment("o4", { type: "outer", colors: ["green"] })])).toEqual(new Set(["t4,b1,s1"])); // the only jacket does not go with it
+  });
+  it("is another set than now also when only one suits the day best, and says that it is not the best", () => {
+    const wet = { ...free, day: { min: 12, max: 16, rain: 80 } }, l = [all[0]!, all[3]!, garment("s1", { type: "shoes", rain: false }), garment("s2", { type: "shoes", rain: true })];
+    expect(draw(l, wet)).toMatchObject({ of: 1, best: true, only: false });
+    const next = draw(l, wet, { top: "t1", bottom: "b1", shoes: "s2" })!;
+    expect(next.set.map((g) => g.id)).toEqual(["t1", "b1", "s1"]); expect(next).toMatchObject({ of: 1, best: false });
+    expect(draw(l.slice(0, 3), wet, { top: "t1", bottom: "b1", shoes: "s1" })).toMatchObject({ of: 1, best: true, only: true });
+  });
   it("says what stops it when nothing passes", () => {
     expect(stops([all[0]!], free)).toEqual(["missing"]);
     expect(draw([all[1]!, all[4]!, all[5]!], free)).toBeNull();
     expect(stops([all[1]!, all[4]!, all[5]!], free)).toEqual(["color"]);
-    expect(stops([all[0]!, all[3]!, all[5]!], { ...free, day: { min: 5, max: 9, rain: 0 } })).toEqual(["weather"]);
     expect(stops([all[0]!, all[3]!, all[5]!], { ...free, gaps: START_GAPS, worn: { t1: 1 } })).toEqual(["recent"]);
   });
   it("is one press on the first screen: written, told as a draw, drawn again, and taken back", async () => {
@@ -152,11 +168,11 @@ describe("a set by chance", () => {
 describe("the picture of a set", () => {
   const rainy: Weather = { ...forecast(8, 15, 70), hours: [{ hour: 6, temp: 8, rain: 70 }, { hour: 13, temp: 15, rain: 30 }, { hour: 21, temp: 10, rain: 0 }] };
   it("says the day in fixed words, by the limits of the matching", () => {
-    expect(dayInWords(rainy)).toBe("קריר וגשום, 70%. צריך שכבה עליונה");
+    expect(dayInWords(rainy)).toBe("קריר וגשום, 70%. כדאי שכבה עליונה");
     expect(dayInWords(forecast(17, 22))).toBe("נעים");
-    expect(dayInWords(forecast(26, 33))).toBe("חם מאוד. בלי בגדים חמים");
-    expect(dayInWords(forecast(25, 30, 30))).toBe("חם, אולי גשם, 30%. בלי בגדים חמים");
-    expect(dayInWords(forecast(18, 35, 60))).toBe("חם מאוד וגשום, 60%. בלי בגדים חמים, כדאי שכבה שאפשר להוריד");
+    expect(dayInWords(forecast(26, 33))).toBe("חם מאוד. עדיף בלי בגדים חמים");
+    expect(dayInWords(forecast(25, 30, 30))).toBe("חם, אולי גשם, 30%. עדיף בלי בגדים חמים");
+    expect(dayInWords(forecast(18, 35, 60))).toBe("חם מאוד וגשום, 60%. עדיף בלי בגדים חמים, כדאי שכבה שאפשר להוריד");
     expect(dayInWords(forecast(12, 21))).toBe("נעים. כדאי שכבה שאפשר להוריד");
   });
   it("does not say again what the name says", () => {
@@ -168,7 +184,7 @@ describe("the picture of a set", () => {
     const r = await a.raw("get_choice_picture"), said = JSON.parse(r.content[0].text), m = await sharp(Buffer.from(r.content[1].data, "base64")).metadata();
     expect(said.inThePicture.map((x: { id: string }) => x.id)).toEqual([s.g.white.id, s.g.jeans.id, s.g.shoes.id]);
     expect(JSON.stringify(said)).not.toContain("http"); // a key goes only where the agent already sends it
-    expect(said.weather).toBe("8 to 15 degrees. קריר וגשום, 70%. צריך שכבה עליונה");
+    expect(said.weather).toBe("8 to 15 degrees. קריר וגשום, 70%. כדאי שכבה עליונה");
     expect(m).toMatchObject({ format: "jpeg", width: 1080 }); expect(m.exif).toBeUndefined();
     const mine = await s.owner.fetch("GET", "/api/v1/choice/picture"), its = await get(a.key);
     for (const x of [mine, its]) { expect(x.status).toBe(200); expect(x.headers.get("content-type")).toBe("image/jpeg"); expect(x.headers.get("cache-control")).toBe("no-store"); expect((await x.arrayBuffer()).byteLength).toBeGreaterThan(20_000); }

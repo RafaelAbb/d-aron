@@ -28,7 +28,8 @@ function details(x: Item): [string, string, string, string][] {
     ["dressiness", "אלגנטיות", pips(x.dressiness), chips("dressiness", x.dressiness, five)],
     ["styles", "סגנונות", x.styles.map((s) => STYLES[s]).join(", ") || none, chips("styles", x.styles, Object.entries(STYLES))],
     ["cut", "גזרה", x.cut ? CUTS[x.cut] : none, chips("cut", x.cut, Object.entries(CUTS))],
-    ["rain", "מתאים לגשם", x.rain ? "כן" : "לא", chips("rain", x.rain, [["true", "כן"], ["false", "לא"]])],
+    // Asked only where the weather looks at it, as in the form.
+    ...(x.type === "shoes" || x.type === "outer" ? [["rain", "מתאים לגשם", x.rain ? "כן" : "לא", chips("rain", x.rain, [["true", "כן"], ["false", "לא"]])] as [string, string, string, string]] : []),
     ...(guest() ? [] : [["note", "הערה", esc(x.note) || none, text("note", x.note, "הערה", 200, "למשל: קצת קצר")] as [string, string, string, string]]),
   ];
 }

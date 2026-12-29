@@ -11,6 +11,7 @@ const small = (e: Error) => e.message;
 const PATHS = {
   gear: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2.2"/><circle cx="9" cy="17" r="2.2"/>', hanger: '<path d="M12 9.5c0-1.5 2-1.7 2-3.5a2 2 0 0 0-4 0M12 9.5 21 16a1.3 1.3 0 0 1-.8 2.4H3.8A1.3 1.3 0 0 1 3 16z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>', minus: '<path d="M5 12h14"/>', sun: '<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4"/>',
+  umbrella: '<path d="M12 3v1.2M3.5 12.4a8.5 8.5 0 0 1 17 0zM12 12.4v6.1a2 2 0 0 0 4 0"/>',
   left: '<path d="m15 6-6 6 6 6"/>', right: '<path d="m9 6 6 6-6 6"/>', x: '<path d="M18 6 6 18M6 6l12 12"/>', check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8v.01"/>',
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>', filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
   wash: '<rect x="4" y="3" width="16" height="18" rx="3"/><circle cx="12" cy="13.5" r="4.5"/><path d="M8 6.5h.01M8.5 13.5c1.2-1 2.3 1 3.5 0s2.3 1 3.5 0"/>', clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>', crop: '<path d="M7 3v14h14M3 7h14v14"/>', redo: '<path d="M4 12a8 8 0 1 0 2.5-5.8M4 4v4.5h4.5"/>',

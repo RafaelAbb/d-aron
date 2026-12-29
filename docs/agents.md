@@ -26,9 +26,9 @@ together make up to 240 calls a minute, one in each request, and see pictures 60
 | Tool | Does |
 |---|---|
 | `get_preferences` | the city, the person's instructions to agents, days without a repeat |
-| `match_sets` | sets that pass every check, with a tag for each reason, in no order of quality |
+| `match_sets` | sets that pass every check, with a tag for each reason. Those that suit the weather come first; beyond that, no order of quality |
 | `list_garments`, `get_choice`, `get_history` | the clothes, today's set, what was worn |
-| `draw_set` | one set by chance out of all that pass. Nobody weighed it, and nothing is written |
+| `draw_set` | one set by chance out of those that pass and suit the day best. Nobody weighed it, and nothing is written |
 | `get_set_photos` | one picture for each set it asks about, up to six |
 | `get_choice_picture` | the chosen set as one finished picture to pass on: the clothes, what each is, the day's weather |
 | `set_choice`, `mark_worn` | writes the set for today; writes that it was worn, when the person said so |

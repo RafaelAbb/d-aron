@@ -7,9 +7,9 @@ today, and tools that let an AI agent choose it with you.
 
 - **Adding a garment:** a photo, a short form filled by pressing, and the background comes off. A yes puts it in the closet.
 - **Today:** one set. Pressing a garment changes only it, and first shows what fits the rest, with a tag for each reason.
-  Or a draw: a set by chance out of all that fit.
-- **What goes with what** is checked by plain rules: a shared style, related colours, the weather, the wash, and what was
-  worn too recently. The server never says what is prettier. ([docs/matching.md](docs/matching.md))
+  Or a draw: a set by chance out of those that suit the day best.
+- **What goes with what** is checked by plain rules: a shared style, related colours, the wash, and what was
+  worn too recently. What suits the weather comes first, and nothing is kept out for it. The server never says what is prettier. ([docs/matching.md](docs/matching.md))
 - **Agents** connect by MCP with a key of their own, look only until you allow more, and get pictures only if you say so:
   among them one finished picture of today's set with the weather, to show you in the conversation.
 - **Private:** people join by invitation only. Photos are cleaned on your server and are not sent anywhere.

@@ -1,5 +1,5 @@
 // What the site knows: the open closet as the server last told it, and what the person is looking at.
-import { garmentsOf, type Rules, type Tag, TAGS } from "../core/match.ts";
+import { garmentsOf, NOTES, TAGS, type Note, type Rules, type Tag } from "../core/match.ts";
 import { FEELS, START_GAPS, TYPES, type Day, type Feel, type Garment, type Gaps, type Outfit, type Type, type Weather } from "../core/words.ts";
 import { api } from "./api.ts";
 import { ic, toast } from "./ui.ts";
@@ -60,7 +60,15 @@ export function inLine<T>(show: (now: T, refused: boolean) => void) {
 export const ago = (d: number | null) => (d === null ? "עוד לא נלבש" : d === 0 ? "נלבש היום" : d === 1 ? "נלבש אתמול" : d === 2 ? "נלבש לפני יומיים" : d > 10 ? `נלבש לפני ${d} יום` : `נלבש לפני ${d} ימים`);
 export const days = (n: number) => (n === 1 ? "יום אחד" : n === 2 ? "יומיים" : n > 10 ? `${n} יום` : `${n} ימים`);
 export const dated = (d: string) => new Date(`${d.slice(0, 10)}T12:00:00`).toLocaleDateString("he-IL", { day: "numeric", month: "long", year: "numeric" });
+/** The closet has no garment of this type at all. One that is in the wash, or waits for its photo, is not missing. */
+export const lacks = (t: Type) => !S.c.garments.some((g) => g.type === t && g.state !== "out");
+export const allInWash = (t: Type) => !lacks(t) && !S.c.garments.some((g) => g.type === t && (g.state === "in" || g.state === "waiting"));
+export const LACK: Record<Type, string> = { top: "חסרה חולצה", bottom: "חסרים מכנסיים", dress: "חסרה שמלה", outer: "חסר ג'קט", shoes: "חסרות נעליים", hat: "חסר כובע", bag: "חסר תיק" };
+const WASHING: Record<Type, [one: string, more: string]> = { top: ["החולצה", "החולצות"], bottom: ["המכנסיים", "המכנסיים"], dress: ["השמלה", "השמלות"], outer: ["הג'קט", "הג'קטים"], shoes: ["הנעליים", "הנעליים"], hat: ["הכובע", "הכובעים"], bag: ["התיק", "התיקים"] };
+export const washing = (t: Type) => `${WASHING[t][S.c.garments.filter((g) => g.type === t && g.state === "wash").length > 1 ? 1 : 0]} בכביסה`;
 export const typeName = (t: Type) => TYPES[t];
+/** What the day has against a garment. It can still be chosen. */
+export const noted = (l: Note[]) => (l.length ? `<span class="mts">${l.map((n) => `<span class="mt note">${ic(n === "rain" ? "umbrella" : "sun")}${NOTES[n]}</span>`).join("")}</span>` : "");
 /** A tick for what matches and a cross for what doesn't, so colour is never the only sign. */
 export function tags(ok: Tag[], no: Tag[] = []) {
   const one = (t: Tag, good: boolean) => `<span class="mt ${good ? "" : "no"}">${ic(good ? "check" : "x")}<span class="sr">${good ? "מתאים:" : "לא מתאים:"} </span>${TAGS[t]}</span>`;

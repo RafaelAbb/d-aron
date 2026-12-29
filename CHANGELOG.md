@@ -2,6 +2,20 @@
 
 What changed for whoever uses it, the newest first. Versions follow [semantic versioning](https://semver.org).
 
+## 0.3.0, 2026-12-29
+
+- Rain, cold and heat no longer keep a garment or a set out. What suits the day comes first, and the rest can be chosen
+  too, with a note such as "not for rain". Rain matters only for shoes and a jacket.
+- The chosen set says in one line what it lacks for the day. A draw takes from the sets that suit the day best, so it works
+  on a rainy day and in a closet without a jacket.
+- An outline shows each kind of garment that the closet has none of, on "Today" and at the end of the closet. Pressing it
+  opens the adding screen for that kind. What is only in the wash is not called missing.
+- For agents: `match_sets` gives the sets that suit the weather first and says what in the others does not (`suitsTheDay`,
+  `noLayer`, `notForToday`), `draw_set` and `set_choice` say the same, and `weather` is no longer a check that fails.
+- "Good in rain" is shown only on shoes and jackets, where it is used.
+- A search that cannot give a set, for example by a colour that only a bag has, ends at once and no longer holds the server.
+- No change in the database.
+
 ## 0.2.0, 2026-12-28
 
 - An exact colour for a garment, from the phone's colour picker, also with an agent (`#rrggbb`). It is shown as it is, and

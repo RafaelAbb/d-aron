@@ -1,8 +1,8 @@
 // The whole closet: a rail that turns under the finger, or a grid, with filters.
 import { colorName, families } from "../core/color.ts";
-import { COLOR_KEYS, COLORS, STATES, STYLES, SUBTYPES, TYPES, type NamedColor } from "../core/words.ts";
-import { HOOK, middle, pic, slideTo } from "./look.ts";
-import { ago, guest, S, type Item } from "./state.ts";
+import { COLOR_KEYS, COLORS, SLOTS, STATES, STYLES, SUBTYPES, TYPES, type NamedColor, type Type } from "../core/words.ts";
+import { HOOK, middle, pic, shapeOf, slideTo } from "./look.ts";
+import { ago, guest, lacks, S, type Item } from "./state.ts";
 import { $, esc, ic, isOpen, maybe, on, qa, sheet } from "./ui.ts";
 
 const CATS: [string, string][] = [["all", "הכול"], ["top", "חולצות"], ["bottom", "מכנסיים וחצאיות"], ["dress", "שמלות"], ["outer", "ג'קטים"], ["shoes", "נעליים"], ["acc", "תיקים וכובעים"]];
@@ -10,6 +10,7 @@ const F = S.filter;
 const inCat = (g: Item) => S.cat === "all" || g.type === S.cat || (S.cat === "acc" && (g.type === "bag" || g.type === "hat"));
 /** A word without what changes in Hebrew between "לבן", "לבנה" and "לבנות", so that each finds the others. */
 const stem = (w: string) => { const x = w.toLowerCase().replace(/[ךםןףץ]/g, (c) => "כמנפצ"["ךםןףץ".indexOf(c)]!); return x.length > 3 ? x.replace(/(ימ|ות|ה|ת)$/, "") : x; };
+export const clearFilters = () => void Object.assign(F, { colors: [], state: "", text: "" });
 const words = (s: string) => s.replace(/[׳’‘`]/g, "'").split(/[\s,]+/).filter(Boolean).map(stem);
 const said = (g: Item) => words(`${g.name} ${g.type !== "bottom" ? TYPES[g.type] : g.subtype === "skirt" ? "" : g.subtype ? "מכנסיים" : TYPES.bottom} ${SUBTYPES[g.type][g.subtype] ?? ""} ${g.colors.map(colorName).join(" ")} ${g.styles.map((x) => STYLES[x]).join(" ")} ${g.note}`);
 const found = (g: Item, text: string) => { const has = said(g); return words(text).every((w) => has.some((x) => x.startsWith(w))); };
@@ -20,15 +21,19 @@ const tag = (g: Item) => (g.state === "in" ? "" : `<span class="tag">${ic(g.stat
 const modeLabel = () => (S.view === "grid" ? "תצוגת קולב" : "תצוגת רשת");
 
 export const closetScreen = () => `<div class="pad"><header class="top"><div><h1>${guest() ? `הארון של ${esc(S.c.owner)}` : "הארון"}</h1></div><button class="round" data-a="view" id="mode" aria-label="${modeLabel()}">${ic(S.view === "grid" ? "hanger" : "grid")}</button><button class="round" data-a="filter" id="fbtn" aria-label="סינון" aria-pressed="${!!filters()}">${ic("filter")}</button></header></div>
-  <div class="scroll" id="cats">${CATS.map(([k, n]) => `<button class="chip" data-a="cat" data-v="${k}" aria-pressed="${S.cat === k}">${n}</button>`).join("")}</div><div id="list"></div>`;
+  <div class="scroll" id="cats">${CATS.map(([k, n]) => `<button class="chip" data-a="cat" data-v="${k}" aria-pressed="${S.cat === k}">${n}</button>`).join("")}</div><div id="list"></div><div id="lk"></div>`;
 
+/** The kinds of clothes that this closet has none of. In a category, only its own. */
+const lacking = (): Type[] => (guest() || filters() ? [] : SLOTS.filter((t) => lacks(t) && (S.cat === "all" || S.cat === t || (S.cat === "acc" && (t === "bag" || t === "hat")))));
+const lacksRow = (l: Type[]) => (l.length ? `<section class="lacks"><h2 class="pad">עוד אין בארון</h2><div class="scroll">${l.map((t) => `<button class="lack flat" data-a="lack" data-t="${t}" aria-label="אין ${TYPES[t]}. להוסיף">${shapeOf(t)}<span>${TYPES[t]}</span></button>`).join("")}</div></section>` : "");
 export function drawList() {
   const el = maybe("list");
   if (!el) return;
   const a = shown(), m = $("mode");
+  $("lk").innerHTML = lacksRow(lacking());
   $("fbtn").setAttribute("aria-pressed", String(!!filters()));
   m.innerHTML = ic(S.view === "grid" ? "hanger" : "grid"); m.setAttribute("aria-label", modeLabel());
-  if (!a.length) { el.innerHTML = `<div class="nofit"><h2>אין כאן בגדים</h2><p class="mut">${filters() ? "שום בגד לא עונה על הסינון." : "עוד לא נוסף בגד מהסוג הזה."}</p>${filters() ? '<button class="ghost" data-a="clear-filter">לנקות סינון</button>' : guest() ? "" : '<button class="ghost" data-a="tab" data-v="add">להוסיף בגד</button>'}</div>`; return; }
+  if (!a.length) { el.innerHTML = `<div class="nofit"><h2>אין כאן בגדים</h2><p class="mut">${filters() ? "שום בגד לא עונה על הסינון." : "עוד לא נוסף בגד מהסוג הזה."}</p>${filters() ? '<button class="ghost" data-a="clear-filter">לנקות סינון</button>' : ""}</div>`; return; }
   if (S.view === "grid") { el.innerHTML = `<div class="grid pad">${a.map((g, n) => `<button class="tile" style="--i:${Math.min(n, 12)}" data-a="garment" data-id="${g.id}">${tag(g)}<span class="im${g.state === "in" ? "" : " off"}">${pic(g)}</span><b>${esc(g.name)}</b>${guest() ? "" : `<small>${ago(g.daysSinceWorn)}</small>`}</button>`).join("")}</div>`; return; }
   el.innerHTML = `<div class="stage rackbox"><div class="rail"></div><div class="rack" id="rk" tabindex="0" aria-label="החלקה בין בגדים">${a.map((g) => { const shelf = ["shoes", "bag", "hat"].includes(g.type); return `<button class="hang${shelf ? " shelf" : ""}" data-a="hang" data-id="${g.id}" aria-label="${esc(g.name)}"><span>${shelf ? "" : `<svg class="hk" viewBox="-23 0 96 62">${HOOK}${g.type === "bottom" ? '<path d="M-6 60H56" style="stroke:var(--hook)" stroke-width="3" stroke-linecap="round"/>' : ""}</svg>`}<span class="im${g.state === "in" ? "" : " off"}">${pic(g)}</span></span></button>`; }).join("")}</div></div><div class="cap" id="cap"></div>`;
   turn($("rk"), a);
@@ -77,6 +82,6 @@ export function watchCloset(openGarment: (id: string) => void) {
     filter: filterSheet,
     "f-color": (b, d) => { const c = d.v as NamedColor; F.colors = F.colors.includes(c) ? F.colors.filter((x) => x !== c) : [...F.colors, c]; b.setAttribute("aria-pressed", String(F.colors.includes(c))); filterFoot(); drawList(); },
     "f-state": (_b, d) => { F.state = F.state === d.v ? "" : d.v!; for (const x of qa('[data-a="f-state"]')) x.setAttribute("aria-pressed", String(x.dataset.v === F.state)); filterFoot(); drawList(); },
-    "clear-filter": () => { Object.assign(F, { colors: [], state: "", text: "" }); drawList(); if (isOpen()) filterSheet(); },
+    "clear-filter": () => { clearFilters(); drawList(); if (isOpen()) filterSheet(); },
   });
 }

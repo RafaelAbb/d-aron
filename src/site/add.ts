@@ -12,10 +12,14 @@ interface Cleaned { garment: Item; box: Box | null; problem: string | null; alik
 interface Draft { name: string; type: Type | ""; subtype: string; colors: Color[]; warmth: number; dressiness: number; pattern: Pattern; styles: Style[]; rain: boolean }
 /** The photo in hand: its bytes and how to show it before the server has it. */
 let photo: { blob: Blob; url: string; ratio: number } | null = null;
+/** The kind of garment that they came to add, from its empty place. */
+let wanted: Type | "" = "";
 /** `item` is the garment of the photo in hand. `target`: the garment in the closet that it is a new photo of; until the yes, its own photos stay as they are. */
 let draft: Draft = blank(), item: Item | null = null, target: Item | null = null, box: Box | null = null, alike: Cleaned["alike"] = [];
 function blank(): Draft { return { name: "", type: "", subtype: "", colors: [], warmth: 0, dressiness: 0, pattern: "plain", styles: [], rain: false }; }
 const forget = () => { if (photo) URL.revokeObjectURL(photo.url); photo = null; };
+/** A photo that was taken before and left is of something else. */
+export function wantType(t: Type) { forget(); wanted = t; draft = blank(); item = null; target = null; }
 
 // ----- the photo -----
 const BIG = 2000;
@@ -46,7 +50,7 @@ export const takenPhoto = () => photo?.blob ?? null;
 export const addScreen = () => `<div class="pad"><header class="top"><div><h1>הוספת בגד</h1></div></header></div><div id="ad"></div>`;
 export function drawAdd() {
   if (!maybe("ad")) return;
-  $("ad").innerHTML = `<div class="cam">${photo ? `<div class="shot held"><img src="${photo.url}" alt=""></div><span class="hint">צולם</span>` : `<div class="empty"><svg viewBox="-23 0 96 62" aria-hidden="true">${HOOK.replace("var(--hook)", "#fff")}</svg><p>בגד אחד, על קולב או על משטח חלק, בלי אדם בתמונה</p></div>`}<div class="cor"><i></i><i></i><i></i><i></i></div></div>
+  $("ad").innerHTML = `<div class="cam">${photo ? `<div class="shot held"><img src="${photo.url}" alt=""></div><span class="hint">צולם</span>` : `<div class="empty"><svg viewBox="-23 0 96 62" aria-hidden="true">${HOOK.replace("var(--hook)", "#fff")}</svg><p>${wanted ? `<b>מוסיפים ${TYPES[wanted]}</b><br>` : ""}בגד אחד, על קולב או על משטח חלק, בלי אדם בתמונה</p></div>`}<div class="cor"><i></i><i></i><i></i><i></i></div></div>
   <div class="pad">${photo ? `<div class="panel"><button class="go" data-a="form">להמשיך לפרטים</button><button class="ghost" data-a="drop-photo">${ic("redo")}לצלם שוב</button></div>` : `<div class="ctl"><button class="side" data-a="gallery">${ic("image")}מהתמונות</button><button class="shut" data-a="camera" aria-label="לצלם"></button><span class="side"></span></div>`}</div>`;
 }
 
@@ -169,7 +173,7 @@ async function yes(into: string | null) {
   if (from && item?.id === mine.id) fly(from);
   changed();
   if (item?.id !== mine.id) return void toast(into ? "התמונה הוחלפה" : "הבגד בארון"); // they already went on to another one
-  item = null; target = null; draft = blank(); forget();
+  item = null; target = null; draft = blank(); wanted = ""; forget();
   if (!maybe("ad")) return void toast("הבגד בארון");
   setTimeout(() => { if (maybe("ad") && !item) $("ad").innerHTML = `<div class="card pad-out"><h2>${into ? "התמונה הוחלפה" : "הבגד בארון"}</h2><div class="rows"><button class="row" data-a="garment" data-id="${r.id}"><span class="th">${pic(r)}</span><span class="nm"><b>${esc(r.name)}</b><small>${TYPES[r.type]}</small></span>${ic("left")}</button></div></div><div class="two pad"><button class="go" data-a="tab" data-v="closet">לארון</button><button class="ghost" data-a="another">עוד בגד</button></div>`; }, from && !calm() ? 560 : 0);
 }
@@ -260,6 +264,7 @@ export function photoFor(g: Item, go: () => void) {
 /** Whether a photo is being cleaned here, or waits for a yes. */
 export const isWorking = () => !!maybe("wk");
 export function leaveAdd() {
+  wanted = "";
   if (!isWorking()) return;
   // A new photo that nobody said yes to: the garment keeps the one it had.
   if (target && item) { const { id } = item; S.c.garments = S.c.garments.filter((x) => x.id !== id); void api("DELETE", `/garments/${id}`).catch(() => undefined); }
@@ -269,7 +274,7 @@ export function leaveAdd() {
 let changed: () => void = () => {};
 export function watchAdd(o: { changed: () => void }) {
   ({ changed } = o);
-  const fresh = () => { draft = blank(); item = null; target = null; drawAdd(); form(); };
+  const fresh = () => { draft = { ...blank(), type: wanted }; item = null; target = null; drawAdd(); form(); };
   on({
     camera: () => askPhoto(true, fresh), gallery: () => askPhoto(false, fresh), form, draft: (_b, d) => fill(d.f as keyof Draft, d.v!), "save-new": (b) => saveNew(b as HTMLButtonElement),
     "drop-photo": () => { forget(); drawAdd(); }, "clean-again": () => clean(), retake: () => askPhoto(true, () => void clean()), fix: fixSheet, "fix-reset": () => { edge = startEdge(); ($("rr") as HTMLInputElement).value = "0"; drawEdge(); }, "fix-save": (b) => saveFix(b as HTMLButtonElement), "toggle-original": toggleOriginal,

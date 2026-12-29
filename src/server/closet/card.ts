@@ -30,8 +30,8 @@ export function dayInWords(w: Weather): string {
 /** What the day is, and what it asks for. */
 function inWords(w: Weather): [string, string] {
   const wet = isRainy(w) ? ` וגשום, ${w.rain}%` : w.rain > 20 ? `, אולי גשם, ${w.rain}%` : "";
-  const layer = !needsLayer(w) ? "" : w.min < 10 || (isRainy(w) && !isHot(w)) ? "צריך שכבה עליונה" : "כדאי שכבה שאפשר להוריד";
-  return [`${warmth(w.max)}${wet}`, [isHot(w) ? "בלי בגדים חמים" : "", layer].filter(Boolean).join(", ")];
+  const layer = !needsLayer(w) ? "" : w.min < 10 || (isRainy(w) && !isHot(w)) ? "כדאי שכבה עליונה" : "כדאי שכבה שאפשר להוריד";
+  return [`${warmth(w.max)}${wet}`, [isHot(w) ? "עדיף בלי בגדים חמים" : "", layer].filter(Boolean).join(", ")];
 }
 /** The hours that stand for the morning, the middle of the day and the evening. */
 const parts = (w: Weather) => ([["בוקר", 8], ["צהריים", 13], ["ערב", 20]] as const).map(([name, at]) => { const h = w.hours.reduce((a, b) => (Math.abs(b.hour - at) < Math.abs(a.hour - at) ? b : a)); return { name, temp: h.temp, sign: h.rain > 50 ? ("rain" as const) : h.rain > 20 || (h.cloud ?? 0) > 60 ? ("maybe" as const) : at < 18 ? ("sun" as const) : ("moon" as const) }; });
